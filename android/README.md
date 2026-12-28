@@ -1,8 +1,8 @@
-# EBCache Android TV 客户端（v0.3.0）
+# EmbyCache Android TV 使用与构建指南
 
-本目录包含 EBCache 的原生 Android TV 应用源码、gomobile 绑定模块和可复现构建脚本。**v0.3.0 代码、工具链和 APK 构建已完成；TCL 电视实机验证尚未执行。**
+本目录包含 EBCache 的原生 Android TV 应用源码、gomobile 绑定模块和可复现构建脚本。当前发布版本仍使用 EBCache / EmbyBond Cache 应用名称。各版本变更与验证记录统一见 [CHANGELOG.md](../CHANGELOG.md)。维护者已反馈初步安装与播放正常，完整实机验证仍待完成。
 
-## 已实现（v0.3.0）
+## 应用功能
 
 - **极简中文电视界面**（Kotlin 原生 View/XML，无 WebView、无广告、无账号、无统计 SDK、无 AndroidX）
   - 主界面：服务状态、上游连接状态、上游服务器地址、本地代理地址、当前缓存占用（已使用缓存 / 总缓存容量）、当前下载速度（上游/交付）、连续有效前向缓存量、预计缓存保护时间、**当前播放是否使用缓存 / 原因**、**上游重连次数**、启动/停止服务、设置入口
@@ -53,7 +53,7 @@ android/
 └── README.md
 ```
 
-## 工具链（已在本机补齐）
+## 开发工具链（参考）
 
 | 工具 | 版本 | 本机状态 |
 | --- | --- | --- |
@@ -106,25 +106,14 @@ cd ..
 
 > Windows 下如果 JDK/SDK/NDK/项目路径包含空格，`gomobile` 调用的 NDK 编译器可能因路径空格解析失败；`build.ps1` 会自动改用 8.3 短路径，手动执行时请先把工具链放到无空格路径或用 `subst` 映射盘符。
 
-## 构建与静态验证结果（2026-12-28，未实机）
+## 构建验证
 
-| 验证项 | 结果 |
-| --- | --- |
-| `gomobile bind`（arm64 + armv7，API 24+） | 成功重新生成 AAR，含 `arm64-v8a/libgojni.so`、`armeabi-v7a/libgojni.so` |
-| JVM 单元测试 `testDebugUnitTest` | 7 项全部通过（`UiFormatTest` 4 项、`StatusDataTest` 3 项，含 v0.3 状态字段断言） |
-| Android Lint `lintDebug` | 通过（0 error，38 warning；剩余为中文硬编码、图标形状等 non-fatal warning） |
-| `assembleDebug` | 成功，`dist/EBCache-v0.3.0-debug.apk`：28,999,314 字节，SHA-256 `AAB488FB8634A92BFAA70E4A70186B0F75727261B9A7E68D948D91E4098CB83C` |
-| `aapt dump badging` | 包名 `com.ebcache.tv`，versionName `0.3.0`（versionCode 300），minSdk 24，targetSdk 35，原生架构 `arm64-v8a`、`armeabi-v7a`，Leanback 启动 Activity |
-| `apksigner verify` | 通过（APK Signature Scheme v2，Android Debug 证书） |
-| 合并后 Manifest | `EbCacheService` 为 `specialUse` 前台服务并含用途 property；`SettingsActivity`/`EbCacheService` 不导出；`BootReceiver` 仅监听 BOOT_COMPLETED/MY_PACKAGE_REPLACED |
-| Go 核心回归 | `go build ./...`、`go vet ./...`、`go test ./... -short -count=1 -timeout=60s` 全部通过 |
+版本相关的构建、签名与测试结果统一见 [CHANGELOG.md](../CHANGELOG.md)。
 
-**未验证内容**：真实 Android TV 运行时行为、遥控器焦点实际观感、Go 核心在 ARM 设备上的运行、前台服务在 TCL 系统上的后台保活与开机自启、休眠唤醒后的网络恢复、真实 Emby/EmbyBond 播放联调。这些必须在 TCL 实机上完成。
-
-## 任务书 TCL 实机 8 项验证（待执行）
+## 实机验证清单
 
 1. 安装并启动 EBCache APK，确认应用正常打开、无崩溃。
-2. 在设置中配置现有 EmbyBond 路由器地址与本地端口，确认服务启动成功。
+2. 在设置中配置 Emby 服务器或 EmbyBond 服务地址与本地端口，确认服务启动成功。
 3. 在播放器中登录、浏览媒体库并开始播放视频。
 4. 观察连续前向缓存增长（`contiguousForwardBytes` / 状态页“连续有效前向缓存量”），确认缓存确实建立。
 5. 模拟上游短时中断（断开上游或暂停 EmbyBond），确认播放器继续读取已有缓存而不中断。
@@ -147,14 +136,14 @@ adb install -r dist\EBCache-v0.3.0-debug.apk
 4. 进入“设置”：填写上游地址（如 `http://<EmbyBond或Emby地址>:8096`）、确认端口 `18096`、缓存容量/方式、按需开启“开机自动启动”，保存并启动服务。
 5. 回到主界面确认：服务状态“运行中”，本地代理地址 `http://127.0.0.1:18096`；上游显示“未连接（等待播放）”属正常。
 6. 在 Emby 播放器（如 TCL 上的 Emby / JellyCine 客户端）中把服务器地址改为 `http://127.0.0.1:18096`，账号密码不变，验证登录、浏览、搜索、播放、字幕、进度同步。
-7. 按上方 8 项验收逐项记录结果；状态页的“当前播放是否使用缓存”应与实际播放/缓存行为一致，不能把“能正常播放”误判为缓存生效。
+7. 按上方清单记录验证结果；状态页的“当前播放是否使用缓存”应与实际播放/缓存行为一致，不能把“能正常播放”误判为缓存生效。
 8. 额外电视端检查：退出界面后服务仍在运行；从最近任务移除应用后服务保持；重启电视验证开机自启动（若被系统限制，打开应用确认是否重试启动）；电视休眠唤醒后再次播放是否恢复；用 `adb logcat -s AndroidRuntime:E` 检查崩溃。
 
 电视实机验证不要求连续播放数小时；优先可控短视频/测试媒体，单项默认执行一次，超时明确，失败最多额外复测两次。
 
 ## 已知限制
 
-- 未实机验证前，不声称 APK 已在 TCL 上运行成功。
+- 初步电视安装和播放已有维护者反馈，完整设备验证及夜间高峰测试仍待完成。
 - 码率/缓存保护时间目前仍为 `null`（界面显示“未知（码率未知）”），未伪造估算。
 - Debug 签名仅用于验证；正式分发前需另建发布签名并妥善保管密钥（密钥不得提交 Git）。
 - 前台服务采用诚实的 `specialUse` 类型；部分厂商 ROM 可能仍限制后台或开机启动，应用只做 `START_STICKY`、开机广播与打开应用后重试，不做绕过系统限制的行为。

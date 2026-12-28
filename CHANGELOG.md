@@ -1,10 +1,14 @@
 # Changelog / 更新日志
 
-本文件统一记录所有版本，不再为每个版本创建独立日志文件。
+This file is the single canonical version history for EmbyCache (formerly documented as EBCache / EmbyBond Cache). 本文件统一维护所有版本的变更与验证记录；README 和安装指南不再重复记录各版本的变更。历史版本按原发布名称保留。
+
+## Unreleased / 未发布
+
+- Docs: adopt EmbyCache as the public-facing product name, introduce English and Simplified Chinese README files, and separate installation/technical documentation from version history. 文档品牌更新，不涉及程序内部名称、APK、仓库地址或版本号变更。
 
 ## v0.3.0 — 2026-12-28
 
-稳定性整改：上游无数据看门狗、缓存生命周期与并发安全、主播放/探测/Seek 隔离、错误分类与实体校验、普通完整 GET 缓存兼容（源码、自动化测试与 debug APK 构建已完成，待 TCL 实机验证）。
+稳定性整改：上游无数据看门狗、缓存生命周期与并发安全、主播放/探测/Seek 隔离、错误分类与实体校验、普通完整 GET 缓存兼容（源码、自动化测试与 debug APK 构建已完成；发布后实机反馈见下文）。
 
 ### 新增与整改
 
@@ -15,11 +19,11 @@
   - 超时取消当前请求并从最后连续写入位置 `pos` 退避重连，不清空缓存、不重建 Session、不中断正在读取的缓存；请求结束取消并关闭 stream
 - **缓存生命周期与并发安全（`internal/cache/cache.go`）**
   - `Window` 增加 `ioMu` 读写锁保护文件 I/O，读写期间固定块 pin；`Close` 先置关闭标记并唤醒等待者，再等待在途 I/O 结束，然后清理块、元数据并删除临时文件（锁顺序 `ioMu -> w.mu`）
-  - 新增 `TryReadAt` 只读已缓存数据、不阻塞；`FileSize()` 纳入锁保护
+  - 新增 `TryReadAt` 只读已缓存数据、不阻塞；`FileSize()` 返回创建时确定的文件逻辑大小
 - **Session 主播放 / 探测 / Seek 区分（`internal/session/session.go`、`manager.go`）**
   - `Handle` 增加 `fullGET` 参数：无 Range 的普通完整 GET 进入缓存流程并返回 200，Range GET 返回 206
   - 小范围探测（非 `fullGET` 且 `rangeLen <= small_probe_kib`）仅在已缓存时用 `TryReadAt` 读取，不修改 `readOffset`、主令牌、generation 或预读；未缓存时透明透传
-  - 每次主请求递增 `mainSeq` 并设置 `activeMain` 令牌，旧主请求不能推进 `readOffset` 或驱逐块；`onDelivered` 仅接受当前有效主令牌
+  - 每次主请求递增 `mainSeq` 并设置 `activeMain` 令牌，`onDelivered` 通过主令牌检查拒绝旧请求推进 `readOffset`；同 generation 内检查与驱逐之间仍有逻辑竞争风险，后续完善
   - 位于 `[cacheStart, fetchOffset]` 内的非探测请求复用当前窗口；范围外才 `resetLocked(start)` 并递增 generation
   - 预读和读取等待绑定 `genCtx`，`mergedReadContext` 使用 `context.AfterFunc` 合并请求与代次取消
   - `Manager.Create` 全程持 `m.mu` 执行查重、按 `MaxSessions` 淘汰、创建窗口与插入；被淘汰 Session 解锁后再 `Close()`，避免并发创建突破上限与持锁调用回调
@@ -44,16 +48,21 @@
   - `internal/cache/cache_test.go` 新增 `TestConcurrentReadWriteCloseSafety`（memory/hybrid 并发读写关闭）
   - `internal/config/config_test.go` 增加 `no_data_timeout_sec` 默认值与非法值断言
 
-### 实际验证（2026-12-28，本机 Windows，未实机）
+### 发布时验证（2026-12-28，本机 Windows，未实机）
 
 - Go：`gofmt -l` 无输出；`go build ./...`、`go vet ./...` 通过；`go test ./... -short -count=1 -timeout=60s` 全部通过
-- race：本机缺少可用 Windows cgo C 编译器（NDK clang 亦缺少 `stdlib.h`），`go test -race` 未成功执行，不声称通过
+- race：发布时本机缺少可用 Windows cgo C 编译器（NDK clang 亦缺少 `stdlib.h`），本机未完成；后续 Linux CI 检测结果见下文
 - Android：`gomobile bind`（arm64 + armv7，API 24+）成功；JVM 单元测试 7 项全部通过；`lintDebug` 通过（0 error，38 warning）；`assembleDebug` 成功
 - APK：`dist/EBCache-v0.3.0-debug.apk`，28,999,314 字节，SHA-256 `AAB488FB8634A92BFAA70E4A70186B0F75727261B9A7E68D948D91E4098CB83C`；`aapt dump badging` 为 `com.ebcache.tv` / versionName `0.3.0` / versionCode `300` / minSdk 24 / targetSdk 35；`apksigner verify` 通过（v2，Android Debug 证书）
 
+### 发布后验证（2026-12-28）
+
+- Linux GitHub Actions [Go race check](https://github.com/woosphinx/EBCache/actions/runs/52215583383) 成功，执行 `go test -race ./... -short -count=1 -timeout=180s`，主分支与 v0.3.0 核心源码一致。
+- 维护者反馈：TCL 电视已安装并能够正常播放，白天试用中此前经常发生的卡顿未再出现。该反馈是初步实际使用记录，并非完整验证矩阵或夜间性能保证。
+
 ### 尚未完成
 
-- TCL 电视实机 8 项验证（安装启动、配置上游、登录/媒体库/播放、连续前向缓存增长、模拟上游短时中断继续读取缓存、恢复后缓存增长、拖动进度条恢复、退出播放器缓存任务停止释放）
+- TCL 电视完整验证：连续前向缓存增长、可控断流及恢复、Seek、退出后的资源回收、冷启动及待机唤醒；夜间高峰待观察。
 - 正式发布签名（当前为 debug 签名 APK，仅用于实机验证）
 - 可靠码率来源与缓存保护时间计算（当前仍返回 `null`）
 
@@ -121,7 +130,7 @@ Android TV 客户端、gomobile 绑定与完整构建工具链（源码与 APK �
   - 低水位恢复（长时间无读取进展关闭空闲连接后）
   - 缓存内 Seek；缓存外 Seek 递增 generation 并隔离旧窗口
   - 窗口外小探测独立透传，不重置主窗口
-  - 播放停止事件立即取消预读；空闲超时释放；全局会话/容量限制
+  - 播放停止事件立即取消预读；空闲超时释放；会话数和窗口容量限制
   - 断流后从最后连续有效位置指数退避重连
 - `internal/stats`：状态快照与 1 秒速率采样（未知码率返回 `null`）
 - `mobile`：gomobile 兼容封装入口（Start/Stop/StatusJSON/DefaultConfigJSON），本版仅普通 Go 编译验证
@@ -133,7 +142,22 @@ Android TV 客户端、gomobile 绑定与完整构建工具链（源码与 APK �
 - `go test ./... -short` 全部通过
 - 关键验收测试（20 Mbps 播放、40 Mbps 上游、断流 10 秒）通过：前向缓存 64.3 MiB，断流期间继续读取 24.4 MiB 且逐字节一致，恢复后缓存重新增长；上游长 Range 请求仅 2 次，重连 8 次，缓存峰值 81.2 MiB <= 128 MiB 上限
 
-### 尚未完成
+关键验收测试 `TestAcceptance_ForwardPrefetchOutageResume`（可控合成媒体源，播放器限速约 20 Mbps 消费，上游限速约 40 Mbps，画面数据逐字节与原始模式比对）：
+
+| 指标 | 实测 |
+| --- | --- |
+| 上游速率 / 播放器消耗 | 40.1 Mbps / 19.9 Mbps |
+| 播放器首字节等待 | 远小于 1 秒（不等待缓存填满） |
+| 中断前连续前向缓存 | 64.3 MiB（>= 64 MiB 验收线） |
+| 上游断流期间播放器继续读取 | 10 秒内 24.4 MiB，全部字节校验一致，无读取错误 |
+| 恢复后缓存增长 | 从 39.8 MiB 恢复增长到 48.0+ MiB |
+| 重连计数 | 8 次（断流期间按指数退避重试） |
+| 上游长 Range 请求数 | 2 次（未按块拆分建连） |
+| 总读取 / 上游实际服务 | 106.1 MiB / 154.4 MiB（预读量明显超过播放器读取量） |
+| 缓存占用峰值 | 81.2 MiB <= 配置上限 128 MiB |
+| 停止事件后 1.2 秒上游新增 | 0 字节（预读立即取消），宽限期后会话/缓存占用归零 |
+
+### 当时尚未完成
 
 - v0.2.0 Android TV App、前台服务、开机启动、TCL 实机验证（本机缺少 Android SDK/JDK/Gradle/gomobile）
 - 可靠码率来源与缓存保护时间计算（当前为 `null`）
