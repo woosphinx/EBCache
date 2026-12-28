@@ -1,0 +1,62 @@
+name: Publish EBCache v0.3.0
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download and verify source archive
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 --retry-delay 2 -o /tmp/ebcache-source.zip "https://aka.doubaocdn.com/s/KpVHPptwYq"
+          echo "4FC79CF12BAE2DB6D70309A26573959E53E2C28EC8C16CB2355D826319B47932  /tmp/ebcache-source.zip" | sha256sum -c -
+
+      - name: Import source tree
+        run: |
+          set -euo pipefail
+          git checkout -B main
+          unzip -o /tmp/ebcache-source.zip -d .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "feat: import EBCache v0.3.0 source"
+            git push origin main
+          fi
+
+      - name: Download and verify APK
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 --retry-delay 2 -o /tmp/EBCache-v0.3.0-debug.apk "https://aka.doubaocdn.com/s/CpsbZlPkvB"
+          echo "AAB488FB8634A92BFAA70E4A70186B0F75727261B9A7E68D948D91E4098CB83C  /tmp/EBCache-v0.3.0-debug.apk" | sha256sum -c -
+
+      - name: Publish GitHub Release v0.3.0
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if gh release view v0.3.0 >/dev/null 2>&1; then
+            echo "Release v0.3.0 already exists"
+          else
+            cp /tmp/EBCache-v0.3.0-debug.apk ./EBCache-v0.3.0-debug.apk
+            gh release create v0.3.0 ./EBCache-v0.3.0-debug.apk \
+              --title "EBCache v0.3.0" \
+              --notes "EBCache v0.3.0 稳定性整改版本。\n\n## 主要变更\n- 上游无数据看门狗 no_data_timeout_sec（默认 3 秒），静默断流时保留缓存并退避重连\n- 缓存生命周期与并发安全整改，统一锁顺序与块 pin\n- 主播放 / 探测 / Seek 隔离，旧主请求不能推进游标或驱逐新窗口缓存\n- 上游错误分类（401/403、404/410、429/5xx、协议异常）与媒体实体校验\n- 普通完整 GET 缓存兼容（返回 200），Range GET 仍返回 206\n- 扩展状态接口与 8 个缓存状态，Android TV 状态页适配\n\n## 验证\n- Go：gofmt、go build、go vet、go test -short 全部通过（新增 6 项稳定性测试 + 并发关闭安全测试）\n- Android：gomobile bind、JVM 单测 7 项、lintDebug（0 error）、assembleDebug 通过\n- APK：debug 签名，versionCode 300，minSdk 24，targetSdk 35\n- SHA-256：AAB488FB8634A92BFAA70E4A70186B0F75727261B9A7E68D948D91E4098CB83C\n\n## 尚未完成\n- TCL 电视实机 8 项验证\n- 正式发布签名\n- race 检查（本机构建环境缺少可用的 cgo C 编译器）"
+            rm -f ./EBCache-v0.3.0-debug.apk
+          fi
+
+      - name: Remove temporary release workflow
+        run: |
+          set -euo pipefail
+          git checkout -B main
+          git rm -f .github/workflows/publish-v0.3.0.yml
+          git commit -m "chore: remove temporary release workflow"
+          git push origin main
