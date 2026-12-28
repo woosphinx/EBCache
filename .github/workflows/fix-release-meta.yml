@@ -1,0 +1,54 @@
+name: Fix EBCache release metadata
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Update release notes and repository metadata
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          cat > /tmp/notes.md <<'EOF'
+EBCache v0.3.0 稳定性整改版本。
+
+## 主要变更
+- 上游无数据看门狗 no_data_timeout_sec（默认 3 秒），静默断流时保留缓存并退避重连
+- 缓存生命周期与并发安全整改，统一锁顺序与块 pin
+- 主播放 / 探测 / Seek 隔离，旧主请求不能推进游标或驱逐新窗口缓存
+- 上游错误分类（401/403、404/410、429/5xx、协议异常）与媒体实体校验
+- 普通完整 GET 缓存兼容（返回 200），Range GET 仍返回 206
+- 扩展状态接口与 8 个缓存状态，Android TV 状态页适配
+
+## 验证
+- Go：gofmt、go build、go vet、go test -short 全部通过（新增 6 项稳定性测试 + 并发关闭安全测试）
+- Android：gomobile bind、JVM 单测 7 项、lintDebug（0 error）、assembleDebug 通过
+- APK：debug 签名，versionCode 300，minSdk 24，targetSdk 35
+- SHA-256：AAB488FB8634A92BFAA70E4A70186B0F75727261B9A7E68D948D91E4098CB83C
+
+## 尚未完成
+- TCL 电视实机 8 项验证
+- 正式发布签名
+- race 检查（本机构建环境缺少可用的 cgo C 编译器）
+EOF
+          gh release edit v0.3.0 --notes-file /tmp/notes.md
+          gh api -X PATCH repos/woosphinx/EBCache -f homepage="https://github.com/woosphinx/EBCache/releases/latest" -f description="Emby 媒体主动前向缓存代理与 Android TV 客户端：在网络波动或上游短暂断流时用本地连续缓存维持播放。"
+
+      - name: Remove temporary workflow
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B main
+          git rm -f .github/workflows/fix-release-meta.yml
+          git commit -m "chore: remove temporary metadata workflow"
+          git push origin main
