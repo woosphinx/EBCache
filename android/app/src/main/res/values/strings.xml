@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">EmbyBond Cache</string>
+    <string name="settings_title">EBCache 设置</string>
+
+    <string name="main_title">EmbyBond Cache</string>
+    <string name="main_hint">首次使用：在设置中填写上游服务器地址并启动服务，然后把 Emby 播放器中的服务器地址改为上面的本地代理地址，账号密码保持不变。EBCache 仅监听本机回环地址，不对外开放局域网。</string>
+    <string name="action_start">启动服务</string>
+    <string name="action_stop">停止服务</string>
+    <string name="action_start_in_settings">启动服务</string>
+    <string name="action_stop_in_settings">停止服务</string>
+
+    <string name="state_running">运行中</string>
+    <string name="state_start_failed">启动失败</string>
+    <string name="state_stopped">已停止</string>
+    <string name="upstream_connected">已连接</string>
+    <string name="upstream_not_started">未启动</string>
+    <string name="upstream_waiting">未连接（等待播放）</string>
+    <string name="upstream_reconnecting">未连接（重连中）</string>
+    <string name="not_configured">未配置</string>
+
+    <string name="label_service_status">服务状态</string>
+    <string name="label_upstream_status">上游连接状态</string>
+    <string name="label_playback_cache_status">当前播放是否使用缓存</string>
+    <string name="label_upstream_address">上游服务器地址</string>
+    <string name="label_local_address">本地代理地址</string>
+    <string name="label_cache_usage">已使用缓存 / 总缓存容量</string>
+    <string name="label_download_rate">当前下载速度（上游 / 交付）</string>
+    <string name="label_contiguous">连续有效前向缓存量</string>
+    <string name="label_reconnect_count">上游重连次数</string>
+    <string name="label_protection">预计缓存保护时间</string>
+    <string name="btn_settings">设置</string>
+
+    <string name="settings_header">设置</string>
+    <string name="settings_subtitle">上游服务器、端口与缓存参数</string>
+    <string name="label_upstream_url">上游服务器地址（Emby 或 EmbyBond）</string>
+    <string name="hint_upstream_url">http://192.168.3.1:8096</string>
+    <string name="label_port">本地监听端口（仅绑定 127.0.0.1）</string>
+    <string name="settings_capacity_value">缓存容量：%1$d MiB</string>
+    <string name="settings_mode_value">缓存方式：%1$s</string>
+    <string name="settings_autostart_value">开机自动启动：%1$s</string>
+    <string name="btn_clear_cache">清理缓存</string>
+    <string name="btn_save">保存设置</string>
+    <string name="btn_back">返回</string>
+    <string name="settings_notice">提示：修改上游地址、端口、缓存容量或方式后，需要停止并重新启动服务才会生效。混合缓存使用应用私有临时目录，不需要存储权限。不同电视系统可能限制开机自启动；若开机后服务未启动，请打开本应用手动启动一次。</string>
+
+    <string name="notif_channel_name">EBCache 缓存服务</string>
+    <string name="notif_channel_desc">本地媒体缓存代理运行状态</string>
+    <string name="notif_starting">正在启动…</string>
+
+    <string name="err_no_upstream">请先在设置中填写上游服务器地址</string>
+    <string name="err_bad_port">监听端口无效，请使用 1024-65535</string>
+</resources>

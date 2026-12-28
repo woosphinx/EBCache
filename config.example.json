@@ -1,0 +1,30 @@
+{
+  "listen": "127.0.0.1:18096",
+  "upstream": "http://192.168.3.1:8096",
+  "cache": {
+    "capacity_mib": 512,
+    "mode": "hybrid",
+    "temp_dir": "",
+    "block_kib": 1024,
+    "backward_mib": 16,
+    "hot_mib": 64
+  },
+  "prefetch": {
+    "high_watermark": 0.95,
+    "low_watermark": 0.75,
+    "chunk_kib": 64,
+    "pause_timeout_sec": 20,
+    "no_data_timeout_sec": 3
+  },
+  "session": {
+    "idle_timeout_sec": 600,
+    "stop_grace_sec": 15,
+    "max_sessions": 1,
+    "small_probe_kib": 1024
+  },
+  "tls": {
+    "insecure_skip_verify": false
+  },
+  "allowed_redirect_hosts": [],
+  "log_level": "info"
+}

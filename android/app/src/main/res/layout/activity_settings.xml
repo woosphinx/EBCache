@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:fillViewport="true"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingLeft="56dp"
+        android:paddingTop="28dp"
+        android:paddingRight="56dp"
+        android:paddingBottom="32dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:text="@string/settings_header"
+            android:textColor="@color/text_primary"
+            android:textSize="36sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="@string/settings_subtitle"
+            android:textColor="@color/text_secondary"
+            android:textSize="19sp" />
+
+        <TextView
+            style="@style/TvFieldLabel"
+            android:text="@string/label_upstream_url" />
+
+        <EditText
+            android:id="@+id/etUpstream"
+            style="@style/TvInput"
+            android:hint="@string/hint_upstream_url"
+            android:imeOptions="actionNext"
+            android:inputType="textUri"
+            android:maxLength="300" />
+
+        <TextView
+            style="@style/TvFieldLabel"
+            android:text="@string/label_port" />
+
+        <EditText
+            android:id="@+id/etPort"
+            style="@style/TvInput"
+            android:imeOptions="actionDone"
+            android:inputType="number"
+            android:maxLength="5" />
+
+        <Button
+            android:id="@+id/btnCapacity"
+            style="@style/TvButton"
+            android:layout_marginTop="16dp"
+            android:text="缓存容量：512 MiB" />
+
+        <Button
+            android:id="@+id/btnMode"
+            style="@style/TvButton"
+            android:layout_marginTop="10dp"
+            android:text="缓存方式：混合缓存（推荐）" />
+
+        <Button
+            android:id="@+id/btnAutoStart"
+            style="@style/TvButton"
+            android:layout_marginTop="10dp"
+            android:text="开机自动启动：已关闭" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnToggle"
+                style="@style/TvButton"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:text="@string/action_start_in_settings" />
+
+            <Button
+                android:id="@+id/btnClearCache"
+                style="@style/TvButton"
+                android:layout_width="0dp"
+                android:layout_marginLeft="16dp"
+                android:layout_weight="1"
+                android:text="@string/btn_clear_cache" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnSave"
+                style="@style/TvButton"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:text="@string/btn_save" />
+
+            <Button
+                android:id="@+id/btnBack"
+                style="@style/TvButton"
+                android:layout_width="0dp"
+                android:layout_marginLeft="16dp"
+                android:layout_weight="1"
+                android:text="@string/btn_back" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:lineSpacingExtra="4dp"
+            android:text="@string/settings_notice"
+            android:textColor="@color/text_secondary"
+            android:textSize="18sp" />
+    </LinearLayout>
+</ScrollView>

@@ -1,0 +1,35 @@
+# Build outputs
+/ebcache
+/ebcache.exe
+*.exe
+*.test
+*.out
+/dist/
+/build/
+
+# Personal runtime config & cache (never commit)
+/config.json
+*.local.json
+/cache/
+temp/
+ebcache-*.dat
+*.log
+
+# Android / mobile build artifacts
+/android/.gradle/
+/android/.kotlin/
+/android/local.properties
+/android/**/build/
+*.apk
+*.aab
+*.aar
+*.so
+*.jar
+# Keep the Gradle wrapper jar so ./gradlew works in a fresh clone
+!/android/gradle/wrapper/gradle-wrapper.jar
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
