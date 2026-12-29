@@ -3,6 +3,28 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Build-time Git commit without needing git on PATH: read .git/HEAD and ref.
+fun readGitCommit(): String {
+    return try {
+        val gitDir = rootProject.projectDir.parentFile.resolve(".git")
+        val head = gitDir.resolve("HEAD").readText().trim()
+        val full = if (head.startsWith("ref:")) {
+            val ref = head.removePrefix("ref:").trim()
+            val refFile = gitDir.resolve(ref)
+            val packed = gitDir.resolve("packed-refs")
+            when {
+                refFile.exists() -> refFile.readText().trim()
+                packed.exists() -> packed.readLines()
+                    .firstOrNull { it.endsWith(" $ref") }?.substringBefore(" ") ?: ""
+                else -> ""
+            }
+        } else head
+        if (full.length >= 7) full.substring(0, 7) else "unknown"
+    } catch (_: Throwable) {
+        "unknown"
+    }
+}
+
 android {
     namespace = "com.ebcache.tv"
     compileSdk = 35
@@ -12,8 +34,13 @@ android {
         applicationId = "com.ebcache.tv"
         minSdk = 24
         targetSdk = 35
-        versionCode = 300
-        versionName = "0.3.0"
+        versionCode = 400
+        versionName = "0.4.0"
+        buildConfigField("String", "GIT_COMMIT", "\"${readGitCommit()}\"")
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     buildTypes {

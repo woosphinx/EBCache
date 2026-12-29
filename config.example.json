@@ -25,6 +25,11 @@
   "tls": {
     "insecure_skip_verify": false
   },
+  "feedback": {
+    "enabled": false,
+    "pairing_address": "",
+    "device_id_file": ""
+  },
   "allowed_redirect_hosts": [],
   "log_level": "info"
 }

@@ -7,16 +7,24 @@ import android.os.Handler
 import android.os.Looper
 import android.widget.Button
 import android.widget.EditText
+import android.widget.TextView
 import android.widget.Toast
+import com.ebcache.ebcachetv.Ebcachetv
+import org.json.JSONObject
 import java.io.File
 
-/** Settings screen: only the fields required for v0.2.0. */
+/** Settings screen: standalone cache settings plus optional EmbyBond pairing. */
 class SettingsActivity : Activity() {
     private lateinit var etUpstream: EditText
     private lateinit var etPort: EditText
     private lateinit var btnCapacity: Button
     private lateinit var btnMode: Button
     private lateinit var btnAutoStart: Button
+    private lateinit var btnFeedbackEnabled: Button
+    private lateinit var etPairingAddress: EditText
+    private lateinit var etPairingCode: EditText
+    private lateinit var btnPair: Button
+    private lateinit var tvPairStatus: TextView
     private lateinit var btnToggle: Button
     private lateinit var btnClearCache: Button
     private lateinit var btnSave: Button
@@ -30,6 +38,8 @@ class SettingsActivity : Activity() {
     private var capacityMib = Prefs.DEFAULT_CAPACITY_MIB
     private var cacheMode = Prefs.DEFAULT_MODE
     private var autoStart = false
+    private var feedbackEnabled = false
+    private var pairingInFlight = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -40,19 +50,29 @@ class SettingsActivity : Activity() {
         btnCapacity = findViewById(R.id.btnCapacity)
         btnMode = findViewById(R.id.btnMode)
         btnAutoStart = findViewById(R.id.btnAutoStart)
+        btnFeedbackEnabled = findViewById(R.id.btnFeedbackEnabled)
+        etPairingAddress = findViewById(R.id.etPairingAddress)
+        etPairingCode = findViewById(R.id.etPairingCode)
+        btnPair = findViewById(R.id.btnPair)
+        tvPairStatus = findViewById(R.id.tvPairStatus)
         btnToggle = findViewById(R.id.btnToggle)
         btnClearCache = findViewById(R.id.btnClearCache)
         btnSave = findViewById(R.id.btnSave)
         btnBack = findViewById(R.id.btnBack)
-        listOf(btnCapacity, btnMode, btnAutoStart, btnToggle, btnClearCache, btnSave, btnBack)
-            .forEach { it.useCustomFocusHighlight() }
+        listOf(
+            btnCapacity, btnMode, btnAutoStart, btnFeedbackEnabled, btnPair,
+            btnToggle, btnClearCache, btnSave, btnBack
+        ).forEach { it.useCustomFocusHighlight() }
 
         capacityMib = Prefs.capacityMib(this).takeIf { it in capacityOptions } ?: Prefs.DEFAULT_CAPACITY_MIB
         cacheMode = Prefs.mode(this).takeIf { it in modeKeys } ?: Prefs.DEFAULT_MODE
         autoStart = Prefs.autoStart(this)
+        feedbackEnabled = Prefs.feedbackEnabled(this)
         etUpstream.setText(Prefs.upstream(this))
         etPort.setText(Prefs.port(this).toString())
+        etPairingAddress.setText(Prefs.pairingAddress(this))
         updateOptionLabels()
+        updatePairStatus()
 
         btnCapacity.setOnClickListener { showCapacityDialog() }
         btnMode.setOnClickListener { showModeDialog() }
@@ -60,6 +80,12 @@ class SettingsActivity : Activity() {
             autoStart = !autoStart
             updateOptionLabels()
         }
+        btnFeedbackEnabled.setOnClickListener {
+            feedbackEnabled = !feedbackEnabled
+            updateOptionLabels()
+            updatePairStatus()
+        }
+        btnPair.setOnClickListener { onPairClicked() }
         btnToggle.setOnClickListener { onToggleClicked() }
         btnClearCache.setOnClickListener { onClearCacheClicked() }
         btnSave.setOnClickListener { validateAndSave(showSuccessToast = true) }
@@ -71,6 +97,7 @@ class SettingsActivity : Activity() {
     override fun onResume() {
         super.onResume()
         updateRunningUi()
+        updatePairStatus()
     }
 
     override fun onDestroy() {
@@ -96,6 +123,28 @@ class SettingsActivity : Activity() {
             R.string.settings_autostart_value,
             if (autoStart) "已开启" else "已关闭"
         )
+        btnFeedbackEnabled.text = getString(
+            if (feedbackEnabled) R.string.settings_feedback_value_on
+            else R.string.settings_feedback_value_off
+        )
+    }
+
+    private fun updatePairStatus() {
+        val token = SecureStore.loadToken(this)
+        val live = try {
+            if (ServiceControl.isRunning()) StatusData.parse(Ebcachetv.statusJSON()) else StatusData()
+        } catch (_: Throwable) {
+            StatusData()
+        }
+        val base = when {
+            !feedbackEnabled -> "协同调度已关闭（独立缓存）"
+            token.isBlank() -> "未配对"
+            else -> "已保存配对凭据"
+        }
+        val liveSuffix = if (feedbackEnabled && ServiceControl.isRunning() && live.feedbackEnabled) {
+            " · 运行：${UiFormat.feedbackLabel(true, live.feedbackState)}"
+        } else ""
+        tvPairStatus.text = "协同连接状态：$base$liveSuffix"
     }
 
     private fun updateRunningUi() {
@@ -144,12 +193,87 @@ class SettingsActivity : Activity() {
             etPort.requestFocus()
             return false
         }
-        Prefs.saveSettings(this, upstream, port, capacityMib, cacheMode, autoStart)
+        val pairingAddress = etPairingAddress.text.toString().trim()
+        val pairingError = if (pairingAddress.isEmpty()) null else UiFormat.validatePairingAddress(pairingAddress)
+        if (pairingError != null) {
+            Toast.makeText(this, pairingError, Toast.LENGTH_SHORT).show()
+            etPairingAddress.requestFocus()
+            return false
+        }
+        if (feedbackEnabled && pairingAddress.isEmpty()) {
+            Toast.makeText(this, R.string.err_feedback_needs_address, Toast.LENGTH_SHORT).show()
+            etPairingAddress.requestFocus()
+            return false
+        }
+        if (pairingAddress != Prefs.pairingAddress(this)) {
+            // Credential is bound to the paired router address; changing the
+            // address requires pairing again instead of sending the old token.
+            SecureStore.clearToken(this)
+        }
+        Prefs.saveSettings(
+            this, upstream, port, capacityMib, cacheMode, autoStart,
+            feedbackEnabled, pairingAddress
+        )
+        updatePairStatus()
         if (showSuccessToast) {
             val msg = if (ServiceControl.isRunning()) "已保存，重启服务后生效" else "设置已保存"
             Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
         }
         return true
+    }
+
+    private fun onPairClicked() {
+        if (pairingInFlight) return
+        val address = etPairingAddress.text.toString().trim()
+        val err = if (address.isEmpty()) getString(R.string.err_feedback_needs_address)
+        else UiFormat.validatePairingAddress(address)
+        if (err != null) {
+            Toast.makeText(this, err, Toast.LENGTH_SHORT).show()
+            etPairingAddress.requestFocus()
+            return
+        }
+        val code = etPairingCode.text.toString().trim()
+        pairingInFlight = true
+        btnPair.isEnabled = false
+        btnPair.text = getString(R.string.action_pairing)
+        tvPairStatus.text = "协同连接状态：正在配对…"
+        Thread {
+            val result: Pair<JSONObject?, String> = try {
+                JSONObject(Ebcachetv.pair(address, Prefs.deviceId(this), "EBCache Android TV", code)) to ""
+            } catch (t: Throwable) {
+                null to (t.message?.take(120) ?: "配对失败")
+            }
+            handler.post {
+                pairingInFlight = false
+                btnPair.isEnabled = true
+                btnPair.text = getString(R.string.action_pair)
+                val obj = result.first
+                if (obj == null) {
+                    tvPairStatus.text = "协同连接状态：配对失败（${result.second}）"
+                    Toast.makeText(this, "配对失败：${result.second}", Toast.LENGTH_LONG).show()
+                    return@post
+                }
+                val token = obj.optString("token", "").trim()
+                if (token.isEmpty()) {
+                    tvPairStatus.text = "协同连接状态：配对失败（响应缺少凭据）"
+                    return@post
+                }
+                try {
+                    SecureStore.saveToken(this, token)
+                } catch (t: Throwable) {
+                    tvPairStatus.text = "协同连接状态：凭据安全保存失败"
+                    Toast.makeText(this, "凭据安全保存失败", Toast.LENGTH_LONG).show()
+                    return@post
+                }
+                Prefs.setPairingAddress(this, address)
+                Prefs.setFeedbackEnabled(this, true)
+                feedbackEnabled = true
+                etPairingCode.setText("")
+                updateOptionLabels()
+                updatePairStatus()
+                Toast.makeText(this, "配对成功，重启服务后生效", Toast.LENGTH_SHORT).show()
+            }
+        }.start()
     }
 
     private fun onToggleClicked() {

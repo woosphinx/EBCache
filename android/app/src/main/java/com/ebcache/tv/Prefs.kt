@@ -1,8 +1,9 @@
 package com.ebcache.tv
 
 import android.content.Context
+import java.util.UUID
 
-/** Persistent user settings. No Emby credentials are ever stored here. */
+/** Persistent user settings. Emby/pairing credentials are never stored here. */
 object Prefs {
     private const val FILE = "ebcache_prefs"
     const val DEFAULT_PORT = 18096
@@ -40,13 +41,38 @@ object Prefs {
         sp(context).edit().putBoolean("boot_pending", pending).apply()
     }
 
+    fun feedbackEnabled(context: Context): Boolean =
+        sp(context).getBoolean("feedback_enabled", false)
+
+    fun setFeedbackEnabled(context: Context, enabled: Boolean) {
+        sp(context).edit().putBoolean("feedback_enabled", enabled).apply()
+    }
+
+    fun pairingAddress(context: Context): String =
+        sp(context).getString("pairing_address", "").orEmpty().trim()
+
+    fun setPairingAddress(context: Context, address: String) {
+        sp(context).edit().putString("pairing_address", address.trim()).apply()
+    }
+
+    /** Random non-hardware device id, generated once and persisted privately. */
+    fun deviceId(context: Context): String {
+        val existing = sp(context).getString("device_id", "").orEmpty().trim()
+        if (existing.isNotEmpty()) return existing
+        val generated = UUID.randomUUID().toString()
+        sp(context).edit().putString("device_id", generated).apply()
+        return generated
+    }
+
     fun saveSettings(
         context: Context,
         upstream: String,
         port: Int,
         capacityMib: Int,
         mode: String,
-        autoStart: Boolean
+        autoStart: Boolean,
+        feedbackEnabled: Boolean,
+        pairingAddress: String
     ) {
         sp(context).edit()
             .putString("upstream", upstream.trim())
@@ -54,6 +80,8 @@ object Prefs {
             .putInt("capacity_mib", capacityMib)
             .putString("mode", mode)
             .putBoolean("auto_start", autoStart)
+            .putBoolean("feedback_enabled", feedbackEnabled)
+            .putString("pairing_address", pairingAddress.trim())
             .apply()
     }
 }

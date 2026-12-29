@@ -57,7 +57,7 @@ func New(cfg config.Config) (*Server, error) {
 		MaxIdleConns:          64,
 		MaxIdleConnsPerHost:   32,
 		IdleConnTimeout:       90 * time.Second,
-		ResponseHeaderTimeout: 30 * time.Second,
+		ResponseHeaderTimeout: 60 * time.Second, // EmbyBond first ranged open may probe an entity first
 	}
 	src := prefetch.NewSource(up, tr, cfg.AllowedRedirectHosts)
 	mgr := session.NewManager(&cfg, src)
@@ -124,23 +124,42 @@ func (s *Server) handleLocal(w http.ResponseWriter, r *http.Request) {
 			MediaSessionID            string `json:"mediaSessionId,omitempty"`
 			ForwardHighWatermarkBytes int64  `json:"forwardHighWatermarkBytes"`
 			ForwardLowWatermarkBytes  int64  `json:"forwardLowWatermarkBytes"`
-			StarvationCount           int64  `json:"starvationCount"`
 		}{
 			Snapshot:                  &snap,
 			SessionID:                 fb.SessionID,
 			MediaSessionID:            fb.MediaSessionID,
 			ForwardHighWatermarkBytes: fb.ForwardHighWatermarkBytes,
 			ForwardLowWatermarkBytes:  fb.ForwardLowWatermarkBytes,
-			StarvationCount:           fb.StarvationCount,
 		}
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		_ = json.NewEncoder(w).Encode(payload)
 	case "/__ebcache/feedback":
+		// Legacy fields stay at the top level for EmbyBond v0.5.19 loopback
+		// compatibility; protocol v1 fields are included as a compatible
+		// superset. Remote co-scheduling uses POST /__embybond/cache-feedback/v1.
 		fb := s.mgr.Feedback()
+		v1 := s.mgr.FeedbackV1()
+		payload := struct {
+			*session.CacheFeedback
+			ProtocolVersion      int      `json:"protocol_version"`
+			DeviceID             string   `json:"device_id"`
+			Seq                  uint64   `json:"seq"`
+			PlaybackRate         *float64 `json:"playback_rate"`
+			Paused               *bool    `json:"paused"`
+			StarvationDurationMs int64    `json:"starvation_duration_ms"`
+		}{
+			CacheFeedback:        &fb,
+			ProtocolVersion:      1,
+			DeviceID:             v1.DeviceID,
+			Seq:                  v1.Seq,
+			PlaybackRate:         v1.PlaybackRate,
+			Paused:               v1.Paused,
+			StarvationDurationMs: v1.StarvationDurationMs,
+		}
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
-		_ = json.NewEncoder(w).Encode(fb)
+		_ = json.NewEncoder(w).Encode(payload)
 	case "/__ebcache/healthz":
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = w.Write([]byte("ok\n"))
@@ -218,7 +237,11 @@ func (s *Server) handleMediaRequest(w http.ResponseWriter, r *http.Request) bool
 	}
 	sess, err := s.mgr.Create(key, *info, headers, r.URL.Path, r.URL.RawQuery, start)
 	if err != nil || sess == nil {
-		s.mgr.NoteUnused("缓存会话创建失败，已透明转发")
+		reason := "缓存会话创建失败，已透明转发"
+		if err != nil {
+			reason += "：" + prefetch.SafeError(err)
+		}
+		s.mgr.NoteUnused(reason)
 		return false
 	}
 	return sess.Handle(w, r, spec, headers, fullGET)

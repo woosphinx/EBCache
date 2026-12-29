@@ -37,6 +37,8 @@ type Session struct {
 	lowBytes      int64
 	chunkBytes    int64
 	probeBytes    int64
+	hotBytes      int64 // per-session in-memory hot cache budget (global hot_mib / max sessions)
+	tempBudget    int64 // global hybrid temp-file budget copied from Manager (0 = memory mode)
 	pauseTimeout  time.Duration
 	noDataTimeout time.Duration
 
@@ -60,18 +62,28 @@ type Session struct {
 	mainSeq           uint64
 	activeMain        uint64
 	mainActive        bool
+	hadPlayback       bool
+	feedbackEnded     bool
 	lastMainAt        time.Time
 	lastAccess        time.Time
 	lastProgress      time.Time
+	lastDelivered     time.Time
 	stoppedAt         time.Time
 	lastErr           string
 	wake              chan struct{}
 	wg                sync.WaitGroup
 
-	// v0.3.2 per-session feedback counters (exported read-only via Feedback).
-	starvations atomic.Int64
-	reconnects  atomic.Int64
+	// v0.4.0 per-session feedback counters (exported read-only via Feedback).
+	starvations       atomic.Int64
+	starvationNanos   atomic.Int64 // accumulated completed starvation wait durations
+	starvingSinceNano atomic.Int64 // unix nanos while main reader waits at frontier (0 = none)
+	reconnects        atomic.Int64
 }
+
+// starvationThreshold filters brief internal waits (for example a prefetch
+// chunk arriving a few milliseconds after the reader reaches the frontier) so
+// only real playback starvation episodes increment starvation_count.
+const starvationThreshold = 150 * time.Millisecond
 
 func (s *Session) Total() int64 { return s.total }
 func (s *Session) Key() string  { return s.key }
@@ -163,11 +175,14 @@ func (s *Session) Handle(w http.ResponseWriter, r *http.Request, spec httprange.
 	}
 
 	// Main playback or seek: only rebuild when the target is outside the
-	// currently retained/written window. Inside it, reuse cached bytes.
+	// currently retained/written window (or no window exists after a safe
+	// budget/disk failure). Inside it, reuse cached bytes.
 	var discarded int64
 	var resetErr error
-	if start < s.cacheStart || start > s.fetchOffset {
+	seeked := false
+	if s.win == nil || start < s.cacheStart || start > s.fetchOffset {
 		discarded, resetErr = s.resetLocked(start)
+		seeked = true
 		if resetErr != nil {
 			msg := prefetch.SafeError(resetErr)
 			s.mu.Unlock()
@@ -181,6 +196,8 @@ func (s *Session) Handle(w http.ResponseWriter, r *http.Request, spec httprange.
 	} else if start != s.readOffset {
 		s.readOffset = start
 		s.lastProgress = now
+		s.lastDelivered = now
+		seeked = true
 		s.notifyLocked()
 	}
 	if s.win == nil {
@@ -196,6 +213,8 @@ func (s *Session) Handle(w http.ResponseWriter, r *http.Request, spec httprange.
 	token := s.mainSeq
 	s.activeMain = token
 	s.mainActive = true
+	s.hadPlayback = true
+	s.starvingSinceNano.Store(0)
 	s.lastMainAt = now
 	gen := s.gen
 	win := s.win
@@ -203,6 +222,11 @@ func (s *Session) Handle(w http.ResponseWriter, r *http.Request, spec httprange.
 
 	if discarded > 0 {
 		s.mgr.meter.AddDiscarded(discarded)
+	}
+	if seeked {
+		// Seek and new main playback change contiguous_forward_bytes and are
+		// worth a limited-frequency immediate protocol v1 snapshot.
+		s.mgr.notifyFeedbackUrgent()
 	}
 	return s.serve(ctx, w, gen, win, start, end, token, fullGET, true)
 }
@@ -224,18 +248,44 @@ func (s *Session) resetLocked(start int64) (discarded int64, err error) {
 	}
 	s.gen++
 	gen := s.gen
+	// Hybrid global temp-file budget: the old window was just closed and its
+	// file deleted above; any residual files that could not be deleted still
+	// count against the global budget. When the new window would exceed it,
+	// refuse to create it and leave the session without a window so the caller
+	// safely falls back to transparent pass-through. The session stays valid so
+	// a later request can retry once residuals/disk space are available.
+	if s.cfg.Cache.Mode == config.ModeHybrid && s.tempBudget > 0 {
+		need := cache.WindowFileSize(s.capacity, s.total, s.blockSize)
+		used := cache.TempDirUsage(s.cfg.Cache.TempDir)
+		if used+need > s.tempBudget {
+			err = fmt.Errorf("缓存临时文件预算不足：目录已占用 %.1f MiB（含未删残留），新窗口需要 %.1f MiB，预算 %.1f MiB",
+				float64(used)/(1<<20), float64(need)/(1<<20), float64(s.tempBudget)/(1<<20))
+			s.lastErr = prefetch.SafeError(err)
+			s.prefetchRunning = false
+			s.upstreamConnected = false
+			s.mainActive = false
+			s.activeMain = 0
+			s.notifyLocked()
+			return discarded, err
+		}
+	}
 	opts := cache.Options{
 		Mode:      s.cfg.Cache.Mode,
 		Capacity:  s.capacity,
 		BlockSize: s.blockSize,
-		HotBytes:  s.cfg.HotBytes(),
+		HotBytes:  s.hotBytes,
 		TempDir:   s.cfg.Cache.TempDir,
 		Name:      fmt.Sprintf("%s-g%d", s.id, gen),
 	}
 	win, werr := cache.NewWindow(opts, s.total, start)
 	if werr != nil {
-		s.invalid = true
+		// Disk full/permission errors degrade safely to pass-through; do not
+		// permanently invalidate the session so a later request can retry.
 		s.lastErr = prefetch.SafeError(werr)
+		s.prefetchRunning = false
+		s.upstreamConnected = false
+		s.mainActive = false
+		s.activeMain = 0
 		s.notifyLocked()
 		return discarded, werr
 	}
@@ -254,6 +304,8 @@ func (s *Session) resetLocked(start int64) (discarded int64, err error) {
 	s.activeMain = 0
 	s.lastErr = ""
 	s.lastProgress = time.Now()
+	s.lastDelivered = time.Now()
+	s.starvingSinceNano.Store(0)
 	s.notifyLocked()
 	s.startPrefetchLocked(gen, win, start)
 	return discarded, nil
@@ -285,21 +337,25 @@ func (s *Session) serve(ctx context.Context, w http.ResponseWriter, gen uint64, 
 	pos := start
 	wroteHeader := false
 	flusher, _ := w.(http.Flusher)
-	starving := false
+	starvingEpisode := false
+	var waitStart time.Time
 	for pos <= end {
 		want := int64(len(buf))
 		if rem := end - pos + 1; rem < want {
 			want = rem
 		}
-		// v0.3.2: count a cache-starvation wait once per transition when the
-		// main playback reader reaches the contiguous cached frontier and has to
-		// block in ReadAt waiting for upstream prefetch.
-		if isMain && !s.generationDegraded(gen) {
-			waiting := pos >= win.ContiguousEnd()
-			if waiting && !starving {
-				s.starvations.Add(1)
-			}
-			starving = waiting
+		// v0.4.0: real starvation means the main reader reaches the contiguous
+		// frontier and has to wait for upstream data. Brief internal waits are
+		// filtered by starvationThreshold, and one episode is counted once even
+		// if the upstream trickles tiny chunks.
+		waitingFrontier := isMain && !s.generationDegraded(gen) && pos >= win.ContiguousEnd()
+		if waitingFrontier && waitStart.IsZero() {
+			waitStart = time.Now()
+			s.beginStarvingWait(gen, token)
+		} else if !waitingFrontier && !waitStart.IsZero() {
+			// Data became available before ReadAt; close the wait start only.
+			waitStart = time.Time{}
+			s.clearStarvingWait(gen, token)
 		}
 		var n int
 		var err error
@@ -337,6 +393,16 @@ func (s *Session) serve(ctx context.Context, w http.ResponseWriter, gen uint64, 
 				}
 				return true
 			}
+		}
+		if !waitStart.IsZero() {
+			waited := time.Since(waitStart)
+			waitStart = time.Time{}
+			var ahead int64
+			if n > 0 {
+				ahead = win.ContiguousEnd() - (pos + int64(n))
+			}
+			canceled := err != nil && (ctx.Err() != nil || readCtx.Err() != nil)
+			s.endStarvingWait(gen, token, waited, ahead, canceled, &starvingEpisode)
 		}
 		if n > 0 {
 			if !wroteHeader {
@@ -430,8 +496,53 @@ func (s *Session) finishMain(gen uint64, token uint64) {
 	if s.gen == gen && s.activeMain == token {
 		s.mainActive = false
 		s.activeMain = 0
+		s.starvingSinceNano.Store(0)
 	}
 	s.mu.Unlock()
+}
+
+func (s *Session) isCurrentMain(gen, token uint64) bool {
+	if token == 0 {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return !s.closed && s.gen == gen && s.activeMain == token && s.mainActive
+}
+
+func (s *Session) beginStarvingWait(gen, token uint64) {
+	if !s.isCurrentMain(gen, token) {
+		return
+	}
+	s.starvingSinceNano.CompareAndSwap(0, time.Now().UnixNano())
+}
+
+func (s *Session) clearStarvingWait(gen, token uint64) {
+	if !s.isCurrentMain(gen, token) {
+		return
+	}
+	s.starvingSinceNano.Store(0)
+}
+
+func (s *Session) endStarvingWait(gen, token uint64, waited time.Duration, ahead int64, canceled bool, episode *bool) {
+	if !s.isCurrentMain(gen, token) {
+		return
+	}
+	defer s.starvingSinceNano.Store(0)
+	if canceled {
+		return
+	}
+	if waited >= starvationThreshold || *episode {
+		if !*episode {
+			*episode = true
+			s.starvations.Add(1)
+			s.mgr.notifyFeedbackUrgent()
+		}
+		s.starvationNanos.Add(waited.Nanoseconds())
+	}
+	if *episode && ahead > 0 {
+		*episode = false
+	}
 }
 
 // onDelivered advances readOffset only for the currently valid main reader of
@@ -447,6 +558,7 @@ func (s *Session) onDelivered(gen uint64, win *cache.Window, token uint64, pos i
 	s.readOffset = pos
 	s.lastAccess = now
 	s.lastProgress = now
+	s.lastDelivered = now
 	readOffset := s.readOffset
 	back := s.backBytes
 	s.mu.Unlock()
@@ -489,6 +601,7 @@ func (s *Session) markStopped() {
 	s.upstreamConnected = false
 	s.mainActive = false
 	s.activeMain = 0
+	s.starvingSinceNano.Store(0)
 	s.notifyLocked()
 	s.mu.Unlock()
 	if cancel != nil {
@@ -504,6 +617,7 @@ func (s *Session) cancelPrefetch() {
 	s.genCancel = nil
 	s.prefetchRunning = false
 	s.upstreamConnected = false
+	s.starvingSinceNano.Store(0)
 	s.mu.Unlock()
 	if cancel != nil {
 		cancel()
@@ -527,6 +641,7 @@ func (s *Session) Close() {
 	s.upstreamConnected = false
 	s.mainActive = false
 	s.activeMain = 0
+	s.starvingSinceNano.Store(0)
 	s.notifyLocked()
 	s.mu.Unlock()
 

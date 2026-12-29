@@ -14,23 +14,21 @@ import android.widget.TextView
 import android.widget.Toast
 import com.ebcache.ebcachetv.Ebcachetv
 
-/** Minimal TV status screen: status fields, start/stop, and settings entry. */
+/** TV status screen prioritized for playback: service, address, cache, co-scheduling. */
 class MainActivity : Activity() {
     private lateinit var tvServiceStatus: TextView
-    private lateinit var tvUpstreamStatus: TextView
     private lateinit var tvPlaybackCacheStatus: TextView
-    private lateinit var tvUpstreamAddress: TextView
     private lateinit var tvLocalAddress: TextView
     private lateinit var tvCacheUsage: TextView
-    private lateinit var tvDownloadRate: TextView
     private lateinit var tvContiguous: TextView
-    private lateinit var tvReconnectCount: TextView
     private lateinit var tvProtection: TextView
+    private lateinit var tvCoScheduling: TextView
     private lateinit var tvVersion: TextView
     private lateinit var tvError: TextView
     private lateinit var tvHint: TextView
     private lateinit var btnToggle: Button
     private lateinit var btnSettings: Button
+    private lateinit var btnDiagnostics: Button
 
     private val handler = Handler(Looper.getMainLooper())
     private val refreshTask = object : Runnable {
@@ -45,33 +43,35 @@ class MainActivity : Activity() {
         setContentView(R.layout.activity_main)
 
         tvServiceStatus = findViewById(R.id.tvServiceStatus)
-        tvUpstreamStatus = findViewById(R.id.tvUpstreamStatus)
         tvPlaybackCacheStatus = findViewById(R.id.tvPlaybackCacheStatus)
-        tvUpstreamAddress = findViewById(R.id.tvUpstreamAddress)
         tvLocalAddress = findViewById(R.id.tvLocalAddress)
         tvCacheUsage = findViewById(R.id.tvCacheUsage)
-        tvDownloadRate = findViewById(R.id.tvDownloadRate)
         tvContiguous = findViewById(R.id.tvContiguous)
-        tvReconnectCount = findViewById(R.id.tvReconnectCount)
         tvProtection = findViewById(R.id.tvProtection)
+        tvCoScheduling = findViewById(R.id.tvCoScheduling)
         tvVersion = findViewById(R.id.tvVersion)
         tvError = findViewById(R.id.tvError)
         tvHint = findViewById(R.id.tvHint)
         btnToggle = findViewById(R.id.btnToggle)
         btnSettings = findViewById(R.id.btnSettings)
+        btnDiagnostics = findViewById(R.id.btnDiagnostics)
         btnToggle.useCustomFocusHighlight()
         btnSettings.useCustomFocusHighlight()
+        btnDiagnostics.useCustomFocusHighlight()
 
         try {
             tvVersion.text = "EBCache ${Ebcachetv.version()} · 仅监听 127.0.0.1"
         } catch (_: Throwable) {
-            tvVersion.text = "EBCache 0.3.0 · 仅监听 127.0.0.1"
+            tvVersion.text = "EBCache 0.4.0 · 仅监听 127.0.0.1"
         }
         tvHint.text = getString(R.string.main_hint)
 
         btnToggle.setOnClickListener { onToggleClicked() }
         btnSettings.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
+        }
+        btnDiagnostics.setOnClickListener {
+            startActivity(Intent(this, DiagnosticsActivity::class.java))
         }
         requestNotificationPermissionIfNeeded()
     }
@@ -137,12 +137,11 @@ class MainActivity : Activity() {
     private fun refreshUi() {
         val status: StatusData
         try {
-            Ebcachetv.touch()
             status = StatusData.parse(Ebcachetv.statusJSON())
         } catch (t: Throwable) {
             tvServiceStatus.text = "缓存核心不可用"
-            tvUpstreamStatus.text = "未启动"
             tvPlaybackCacheStatus.text = "未使用缓存"
+            tvCoScheduling.text = "—"
             tvError.text = "缓存核心加载失败：${t.message?.take(120) ?: "未知错误"}"
             tvError.visibility = View.VISIBLE
             btnToggle.text = getString(R.string.action_start)
@@ -156,37 +155,16 @@ class MainActivity : Activity() {
             startError != null -> getString(R.string.state_start_failed)
             else -> getString(R.string.state_stopped)
         }
-        tvUpstreamStatus.text = when {
-            !running -> getString(R.string.upstream_not_started)
-            status.upstreamConnected -> getString(R.string.upstream_connected)
-            status.upstreamReconnecting ||
-                status.cacheState == "upstream_reconnecting" ||
-                status.cacheState == "upstream_error_using_cache" -> getString(R.string.upstream_reconnecting)
-            status.activeSessions == 0 -> getString(R.string.upstream_waiting)
-            else -> getString(R.string.upstream_reconnecting)
-        }
-        tvPlaybackCacheStatus.text = when (status.cacheState) {
-            "service_stopped" -> "服务未启动"
-            "waiting_playback" -> "等待播放"
-            "building" -> "缓存建立中"
-            "accelerating" -> "缓存加速中"
-            "sufficient" -> "缓存充足"
-            "upstream_error_using_cache" -> "上游异常，使用已有缓存"
-            "upstream_reconnecting" -> "上游重新连接中"
-            "not_using_cache" ->
-                if (status.cacheStateReason.isBlank()) "当前播放未使用缓存"
-                else "当前播放未使用缓存（${status.cacheStateReason}）"
-            else -> if (status.playbackUsingCache) "缓存加速中" else "等待播放"
-        }
-        tvUpstreamAddress.text = Prefs.upstream(this).ifBlank { getString(R.string.not_configured) }
         tvLocalAddress.text = "http://127.0.0.1:${Prefs.port(this)}"
         tvCacheUsage.text =
             "${UiFormat.bytes(status.cacheUsedBytes)} / ${UiFormat.bytes(status.cacheCapacityBytes)}"
-        tvDownloadRate.text =
-            "${UiFormat.mbps(status.upstreamMbps)}（交付 ${UiFormat.mbps(status.downstreamMbps)}）"
         tvContiguous.text = UiFormat.bytes(status.contiguousForwardBytes)
-        tvReconnectCount.text = status.reconnectCount.toString()
         tvProtection.text = UiFormat.protection(status.estimatedProtectionSeconds)
+        tvCoScheduling.text =
+            UiFormat.feedbackLabel(status.feedbackEnabled, status.feedbackState)
+        tvPlaybackCacheStatus.text = UiFormat.cacheStateLabel(
+            status.cacheState, status.cacheStateReason, status.playbackUsingCache
+        )
 
         val err = startError ?: status.lastError.takeIf { it.isNotBlank() }
         tvError.text = err.orEmpty()

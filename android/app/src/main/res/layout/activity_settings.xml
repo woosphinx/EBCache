@@ -73,6 +73,53 @@
             android:layout_marginTop="10dp"
             android:text="开机自动启动：已关闭" />
 
+        <Button
+            android:id="@+id/btnFeedbackEnabled"
+            style="@style/TvButton"
+            android:layout_marginTop="16dp"
+            android:text="@string/settings_feedback_value_off" />
+
+        <TextView
+            android:id="@+id/tvPairingAddressLabel"
+            style="@style/TvFieldLabel"
+            android:text="@string/label_pairing_address" />
+
+        <EditText
+            android:id="@+id/etPairingAddress"
+            style="@style/TvInput"
+            android:hint="@string/hint_pairing_address"
+            android:imeOptions="actionNext"
+            android:inputType="textUri"
+            android:maxLength="300" />
+
+        <TextView
+            style="@style/TvFieldLabel"
+            android:text="@string/label_pairing_code" />
+
+        <EditText
+            android:id="@+id/etPairingCode"
+            style="@style/TvInput"
+            android:hint="@string/hint_pairing_code"
+            android:imeOptions="actionDone"
+            android:inputType="text"
+            android:maxLength="64" />
+
+        <Button
+            android:id="@+id/btnPair"
+            style="@style/TvButton"
+            android:layout_marginTop="10dp"
+            android:text="@string/action_pair" />
+
+        <TextView
+            android:id="@+id/tvPairStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:lineSpacingExtra="3dp"
+            android:text="@string/pair_status_unpaired"
+            android:textColor="@color/text_secondary"
+            android:textSize="18sp" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

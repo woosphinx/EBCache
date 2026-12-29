@@ -150,13 +150,29 @@ class EbCacheService : Service() {
             cache.put("mode", Prefs.mode(this))
             cache.put("capacity_mib", Prefs.capacityMib(this))
             cache.put("temp_dir", tempDir.absolutePath)
+            // Optional EmbyBond co-scheduling. Pairing token comes from Android
+            // Keystore-backed SecureStore and is passed only in-memory here.
+            val fb = o.optJSONObject("feedback") ?: JSONObject().also { o.put("feedback", it) }
+            fb.put("enabled", Prefs.feedbackEnabled(this))
+            val pairingAddress = Prefs.pairingAddress(this)
+            if (pairingAddress.isNotBlank()) {
+                fb.put("pairing_address", pairingAddress)
+            } else {
+                fb.remove("pairing_address")
+            }
+            fb.put("device_id", Prefs.deviceId(this))
+            val token = SecureStore.loadToken(this)
+            if (token.isNotBlank()) {
+                fb.put("token", token)
+            } else {
+                fb.remove("token")
+            }
             o.toString()
         } catch (t: Throwable) {
             fail("生成配置失败：${safeMessage(t)}")
             return
         }
         try {
-            Ebcachetv.touch()
             Ebcachetv.start(configJson)
             started = true
             isRunning = true

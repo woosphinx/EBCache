@@ -92,7 +92,7 @@ if (-not $NoCopy) {
     if (-not (Test-Path -LiteralPath $apk)) { throw "APK not found: $apk" }
     $dist = Join-Path $RepoRoot "dist"
     New-Item -ItemType Directory -Force -Path $dist | Out-Null
-    $name = if ($Variant -eq "release") { "EBCache-v0.3.0-release-unsigned.apk" } else { "EBCache-v0.3.0-debug.apk" }
+    $name = if ($Variant -eq "release") { "EBCache-v0.4.0-release-unsigned.apk" } else { "EBCache-v0.4.0-debug.apk" }
     Copy-Item -LiteralPath $apk -Destination (Join-Path $dist $name) -Force
     Write-Host "[3/3] APK: $(Join-Path $dist $name)"
 }

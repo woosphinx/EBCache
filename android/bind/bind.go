@@ -20,3 +20,16 @@ func Stop() { mobile.Stop() }
 
 // StatusJSON returns the current status snapshot as JSON.
 func StatusJSON() string { return mobile.StatusJSON() }
+
+// SupportedFeedbackProtocols returns the supported feedback protocol range.
+func SupportedFeedbackProtocols() string { return mobile.SupportedFeedbackProtocols() }
+
+// NewDeviceID returns a random non-hardware device identifier.
+func NewDeviceID() string { return mobile.NewDeviceID() }
+
+// Pair performs the optional EmbyBond pairing handshake and returns JSON with
+// token/endpoint/protocol_version. Callers must store token in Android secure
+// storage, never in plain SharedPreferences.
+func Pair(pairingAddress string, deviceID string, deviceName string, pairingCode string) (string, error) {
+	return mobile.Pair(pairingAddress, deviceID, deviceName, pairingCode)
+}

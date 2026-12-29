@@ -26,9 +26,22 @@ type Config struct {
 	Prefetch             PrefetchConfig `json:"prefetch"`
 	Session              SessionConfig  `json:"session"`
 	TLS                  TLSConfig      `json:"tls"`
+	Feedback             FeedbackConfig `json:"feedback"`
 	AllowedRedirectHosts []string       `json:"allowed_redirect_hosts,omitempty"`
 	LogLevel             string         `json:"log_level,omitempty"`
 	_upstreamURL         *url.URL       `json:"-"`
+}
+
+// FeedbackConfig controls the optional Cache Feedback Protocol v1 sender. It
+// is disabled by default so EBCache remains a standalone direct-Emby cache.
+// Token is supplied at runtime from Android secure storage and is never logged.
+type FeedbackConfig struct {
+	Enabled        bool   `json:"enabled"`
+	PairingAddress string `json:"pairing_address,omitempty"`
+	Endpoint       string `json:"endpoint,omitempty"`
+	DeviceID       string `json:"device_id,omitempty"`
+	DeviceIDFile   string `json:"device_id_file,omitempty"`
+	Token          string `json:"token,omitempty"`
 }
 
 type CacheConfig struct {
@@ -87,6 +100,7 @@ func Default() Config {
 			SmallProbeKiB:  1024,
 		},
 		TLS:      TLSConfig{},
+		Feedback: FeedbackConfig{Enabled: false},
 		LogLevel: "info",
 	}
 }
@@ -214,7 +228,75 @@ func (c *Config) Finalize() error {
 			return errors.New("allowed_redirect_hosts contains an empty entry")
 		}
 	}
+
+	if err := normalizeFeedback(&c.Feedback); err != nil {
+		return err
+	}
 	return nil
+}
+
+func normalizeFeedback(f *FeedbackConfig) error {
+	f.PairingAddress = strings.TrimSpace(f.PairingAddress)
+	f.Endpoint = strings.TrimSpace(f.Endpoint)
+	f.DeviceID = strings.TrimSpace(f.DeviceID)
+	f.DeviceIDFile = strings.TrimSpace(f.DeviceIDFile)
+	f.Token = strings.TrimSpace(f.Token)
+	for name, raw := range map[string]*string{
+		"feedback.pairing_address": &f.PairingAddress,
+		"feedback.endpoint":        &f.Endpoint,
+	} {
+		if *raw == "" {
+			continue
+		}
+		u, err := url.Parse(*raw)
+		if err != nil {
+			return fmt.Errorf("%s is invalid: %w", name, err)
+		}
+		if u.Scheme != "http" && u.Scheme != "https" {
+			return fmt.Errorf("%s scheme must be http or https", name)
+		}
+		if u.Host == "" {
+			return fmt.Errorf("%s has no host", name)
+		}
+		if u.User != nil {
+			return fmt.Errorf("%s must not embed credentials", name)
+		}
+		if u.RawQuery != "" || u.Fragment != "" {
+			return fmt.Errorf("%s must not contain query or fragment", name)
+		}
+		u.Path = strings.TrimRight(u.Path, "/")
+		*raw = u.String()
+	}
+	if len(f.DeviceID) > 128 {
+		return errors.New("feedback.device_id is too long")
+	}
+	if len([]rune(f.DeviceID)) > 0 {
+		for _, r := range f.DeviceID {
+			if r <= 0x20 || r == 0x7f {
+				return errors.New("feedback.device_id must not contain whitespace or control characters")
+			}
+		}
+	}
+	if f.Enabled && f.DeviceID == "" && f.DeviceIDFile == "" {
+		dir, err := os.UserConfigDir()
+		if err != nil || dir == "" {
+			dir = os.TempDir()
+		}
+		f.DeviceIDFile = filepath.Join(dir, "ebcache", "device-id")
+	}
+	return nil
+}
+
+// FeedbackEndpoint returns the exact POST target for Cache Feedback Protocol
+// v1, or "" when no pairing address/endpoint was configured.
+func (c *Config) FeedbackEndpoint() string {
+	if strings.TrimSpace(c.Feedback.Endpoint) != "" {
+		return strings.TrimSuffix(c.Feedback.Endpoint, "/")
+	}
+	if strings.TrimSpace(c.Feedback.PairingAddress) != "" {
+		return strings.TrimSuffix(c.Feedback.PairingAddress, "/") + "/__embybond/cache-feedback/v1"
+	}
+	return ""
 }
 
 // UpstreamURL returns a copy of the validated upstream URL. Finalize must

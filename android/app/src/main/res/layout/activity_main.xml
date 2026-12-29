@@ -11,9 +11,9 @@
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:paddingLeft="56dp"
-        android:paddingTop="30dp"
+        android:paddingTop="28dp"
         android:paddingRight="56dp"
-        android:paddingBottom="28dp">
+        android:paddingBottom="26dp">
 
         <TextView
             android:layout_width="wrap_content"
@@ -21,7 +21,7 @@
             android:fontFamily="sans-serif-medium"
             android:text="@string/main_title"
             android:textColor="@color/text_primary"
-            android:textSize="40sp"
+            android:textSize="38sp"
             android:textStyle="bold" />
 
         <TextView
@@ -29,41 +29,41 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:text="EBCache 0.3.0 · 仅监听 127.0.0.1"
+            android:text="EBCache 0.4.0 · 仅监听 127.0.0.1"
             android:textColor="@color/text_secondary"
-            android:textSize="19sp" />
+            android:textSize="18sp" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="14dp"
             android:background="@drawable/bg_card"
             android:orientation="vertical"
             android:paddingLeft="28dp"
-            android:paddingTop="14dp"
+            android:paddingTop="10dp"
             android:paddingRight="28dp"
-            android:paddingBottom="14dp">
+            android:paddingBottom="10dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
-                android:minHeight="48dp"
+                android:minHeight="44dp"
                 android:orientation="horizontal">
 
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_weight="0.44"
+                    android:layout_weight="0.42"
                     android:text="@string/label_service_status"
                     android:textColor="@color/text_secondary"
-                    android:textSize="21sp" />
+                    android:textSize="20sp" />
 
                 <TextView
                     android:id="@+id/tvServiceStatus"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_weight="0.56"
+                    android:layout_weight="0.58"
                     android:fontFamily="sans-serif-medium"
                     android:text="—"
                     android:textColor="@color/accent"
@@ -74,101 +74,22 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
-                android:minHeight="48dp"
+                android:minHeight="44dp"
                 android:orientation="horizontal">
 
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_weight="0.44"
-                    android:text="@string/label_upstream_status"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="21sp" />
-
-                <TextView
-                    android:id="@+id/tvUpstreamStatus"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="0.56"
-                    android:fontFamily="sans-serif-medium"
-                    android:text="—"
-                    android:textColor="@color/text_primary"
-                    android:textSize="24sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:minHeight="48dp"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="0.44"
-                    android:text="@string/label_playback_cache_status"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="21sp" />
-
-                <TextView
-                    android:id="@+id/tvPlaybackCacheStatus"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="0.56"
-                    android:fontFamily="sans-serif-medium"
-                    android:text="—"
-                    android:textColor="@color/accent"
-                    android:textSize="22sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:minHeight="48dp"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="0.44"
-                    android:text="@string/label_upstream_address"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="21sp" />
-
-                <TextView
-                    android:id="@+id/tvUpstreamAddress"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="0.56"
-                    android:ellipsize="middle"
-                    android:maxLines="1"
-                    android:text="—"
-                    android:textColor="@color/text_primary"
-                    android:textSize="22sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:minHeight="48dp"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="0.44"
+                    android:layout_weight="0.42"
                     android:text="@string/label_local_address"
                     android:textColor="@color/text_secondary"
-                    android:textSize="21sp" />
+                    android:textSize="20sp" />
 
                 <TextView
                     android:id="@+id/tvLocalAddress"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_weight="0.56"
+                    android:layout_weight="0.58"
                     android:fontFamily="sans-serif-medium"
                     android:text="—"
                     android:textColor="@color/accent"
@@ -179,48 +100,22 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
-                android:minHeight="48dp"
+                android:minHeight="44dp"
                 android:orientation="horizontal">
 
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_weight="0.44"
-                    android:text="@string/label_cache_usage"
+                    android:layout_weight="0.42"
+                    android:text="@string/label_cache_capacity"
                     android:textColor="@color/text_secondary"
-                    android:textSize="21sp" />
+                    android:textSize="20sp" />
 
                 <TextView
                     android:id="@+id/tvCacheUsage"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_weight="0.56"
-                    android:fontFamily="sans-serif-medium"
-                    android:text="—"
-                    android:textColor="@color/text_primary"
-                    android:textSize="24sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:minHeight="48dp"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="0.44"
-                    android:text="@string/label_download_rate"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="21sp" />
-
-                <TextView
-                    android:id="@+id/tvDownloadRate"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="0.56"
+                    android:layout_weight="0.58"
                     android:fontFamily="sans-serif-medium"
                     android:text="—"
                     android:textColor="@color/text_primary"
@@ -231,78 +126,104 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
-                android:minHeight="48dp"
+                android:minHeight="44dp"
                 android:orientation="horizontal">
 
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_weight="0.44"
+                    android:layout_weight="0.42"
                     android:text="@string/label_contiguous"
                     android:textColor="@color/text_secondary"
-                    android:textSize="21sp" />
+                    android:textSize="20sp" />
 
                 <TextView
                     android:id="@+id/tvContiguous"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_weight="0.56"
+                    android:layout_weight="0.58"
                     android:fontFamily="sans-serif-medium"
                     android:text="—"
                     android:textColor="@color/text_primary"
-                    android:textSize="24sp" />
+                    android:textSize="23sp" />
             </LinearLayout>
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
-                android:minHeight="48dp"
+                android:minHeight="44dp"
                 android:orientation="horizontal">
 
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_weight="0.44"
-                    android:text="@string/label_reconnect_count"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="21sp" />
-
-                <TextView
-                    android:id="@+id/tvReconnectCount"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="0.56"
-                    android:fontFamily="sans-serif-medium"
-                    android:text="—"
-                    android:textColor="@color/text_primary"
-                    android:textSize="24sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:minHeight="48dp"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="0.44"
+                    android:layout_weight="0.42"
                     android:text="@string/label_protection"
                     android:textColor="@color/text_secondary"
-                    android:textSize="21sp" />
+                    android:textSize="20sp" />
 
                 <TextView
                     android:id="@+id/tvProtection"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_weight="0.56"
+                    android:layout_weight="0.58"
                     android:fontFamily="sans-serif-medium"
                     android:text="—"
                     android:textColor="@color/text_primary"
-                    android:textSize="23sp" />
+                    android:textSize="22sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:minHeight="44dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="0.42"
+                    android:text="@string/label_coscheduling"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="20sp" />
+
+                <TextView
+                    android:id="@+id/tvCoScheduling"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="0.58"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="—"
+                    android:textColor="@color/accent"
+                    android:textSize="22sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:minHeight="44dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="0.42"
+                    android:text="@string/label_playback_cache_status"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="20sp" />
+
+                <TextView
+                    android:id="@+id/tvPlaybackCacheStatus"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="0.58"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="—"
+                    android:textColor="@color/accent"
+                    android:textSize="21sp" />
             </LinearLayout>
         </LinearLayout>
 
@@ -310,15 +231,15 @@
             android:id="@+id/tvError"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="8dp"
             android:textColor="@color/danger"
-            android:textSize="20sp"
+            android:textSize="19sp"
             android:visibility="gone" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="14dp"
             android:orientation="horizontal">
 
             <Button
@@ -332,18 +253,26 @@
                 android:id="@+id/btnSettings"
                 style="@style/TvButton"
                 android:layout_width="0dp"
-                android:layout_marginLeft="18dp"
+                android:layout_marginLeft="14dp"
                 android:layout_weight="1"
                 android:text="@string/btn_settings" />
+
+            <Button
+                android:id="@+id/btnDiagnostics"
+                style="@style/TvButton"
+                android:layout_width="0dp"
+                android:layout_marginLeft="14dp"
+                android:layout_weight="1"
+                android:text="@string/btn_diagnostics" />
         </LinearLayout>
 
         <TextView
             android:id="@+id/tvHint"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:lineSpacingExtra="4dp"
+            android:layout_marginTop="12dp"
+            android:lineSpacingExtra="3dp"
             android:textColor="@color/text_secondary"
-            android:textSize="18sp" />
+            android:textSize="17sp" />
     </LinearLayout>
 </ScrollView>

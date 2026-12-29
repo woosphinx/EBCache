@@ -578,5 +578,79 @@ func (w *Window) Close() int64 {
 
 // FileSize reports the allocated (fixed) temp file size, for tests/diagnostics.
 func (w *Window) FileSize() int64 {
+	w.mu.Lock()
+	defer w.mu.Unlock()
 	return w.fileSize
+}
+
+// WindowStats separates quantities that are easy to confuse:
+//   - Capacity: logical capacity reserved for this window (global pool budget);
+//   - Used: valid bytes currently retained in live blocks (memory or file backed);
+//   - Hot: bytes held in the in-memory hot cache (hybrid mode only);
+//   - LogicalFileSize: fixed logical size of the backing temp file;
+//   - Blocks: number of live blocks.
+type WindowStats struct {
+	Capacity        int64
+	Used            int64
+	Hot             int64
+	LogicalFileSize int64
+	Blocks          int
+}
+
+// Stats returns a consistent snapshot of the window's memory/file accounting.
+func (w *Window) Stats() WindowStats {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	st := WindowStats{
+		Capacity:        w.capacity,
+		Used:            w.used,
+		LogicalFileSize: w.fileSize,
+		Blocks:          len(w.blocks),
+	}
+	for _, b := range w.blocks {
+		if b != nil && b.data != nil {
+			st.Hot += int64(len(b.data))
+		}
+	}
+	return st
+}
+
+// WindowFileSize estimates the fixed logical temp-file size NewWindow will
+// allocate for the given capacity, media total and block size. It mirrors the
+// clamping rules of NewWindow so callers can check a global temp-file budget
+// before creating the file.
+func WindowFileSize(capacity, total, blockSize int64) int64 {
+	if capacity <= 0 || total <= 0 || blockSize <= 0 {
+		return 0
+	}
+	c := capacity
+	if c > total {
+		c = total
+	}
+	if c < blockSize {
+		c = blockSize
+	}
+	slots := (c + blockSize - 1) / blockSize
+	if slots < 1 {
+		slots = 1
+	}
+	return slots * blockSize
+}
+
+// TempDirUsage sums the logical sizes of this program's cache files
+// ("ebcache-*.dat") in dir. Only the dedicated cache directory is inspected;
+// unrelated files are never counted or touched. Residual files that could not
+// be deleted remain part of the usage and therefore count against the budget.
+func TempDirUsage(dir string) int64 {
+	if dir == "" {
+		return 0
+	}
+	matches, _ := filepath.Glob(filepath.Join(dir, "ebcache-*.dat"))
+	var total int64
+	for _, m := range matches {
+		if fi, err := os.Stat(m); err == nil && fi.Mode().IsRegular() {
+			total += fi.Size()
+		}
+	}
+	return total
 }

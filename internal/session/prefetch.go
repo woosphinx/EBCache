@@ -210,6 +210,7 @@ func (s *Session) prefetchLoop(ctx context.Context, gen uint64, win *cache.Windo
 			s.mu.Lock()
 			s.info.MediaSessionID = stream.MediaSessionID
 			s.mu.Unlock()
+			s.mgr.notifyFeedbackUrgent()
 		}
 
 		pausedIdle := false
@@ -504,6 +505,7 @@ func (s *Session) recordRetryError(gen uint64, err error) {
 	s.mgr.noteError(msg)
 	s.mgr.meter.AddReconnect()
 	s.reconnects.Add(1)
+	s.mgr.notifyFeedbackUrgent()
 }
 
 func (s *Session) recordNonFatalError(gen uint64, err error) {
@@ -545,6 +547,7 @@ func (s *Session) degrade(gen uint64, err error, kind degradeKind) {
 		cancel()
 	}
 	s.mgr.noteError(msg)
+	s.mgr.notifyFeedbackUrgent()
 }
 
 func (s *Session) invalidate(gen uint64, err error) {
@@ -576,4 +579,5 @@ func (s *Session) invalidate(gen uint64, err error) {
 		}
 	}
 	s.mgr.noteError(msg)
+	s.mgr.notifyFeedbackUrgent()
 }

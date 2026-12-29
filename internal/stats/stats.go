@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 )
 
-// Cache state values reported to the local UI.
+// Cache state values reported to the local UI and protocol v1 feedback.
 const (
 	CacheStateServiceStopped        = "service_stopped"
 	CacheStateWaitingPlayback       = "waiting_playback"
@@ -17,6 +17,16 @@ const (
 	CacheStateUpstreamErrorUseCache = "upstream_error_using_cache"
 	CacheStateUpstreamReconnecting  = "upstream_reconnecting"
 	CacheStateNotUsingCache         = "not_using_cache"
+
+	// v0.4.0 cache states. These are deliberately distinct from the legacy
+	// aggregate states so feedback consumers can tell "no data yet" apart from
+	// "upstream reconnecting" and real downstream starvation.
+	CacheStateNormalPrefetch   = "normal_prefetch"
+	CacheStateCacheSufficient  = "cache_sufficient"
+	CacheStateWaitingUpstream  = "waiting_upstream"
+	CacheStateDownstreamPaused = "downstream_paused"
+	CacheStateCacheStarving    = "cache_starving"
+	CacheStatePlaybackEnded    = "playback_ended"
 )
 
 // Snapshot is the JSON shape consumed by the local Android TV UI or CLI.
@@ -46,6 +56,42 @@ type Snapshot struct {
 	UpstreamReconnecting bool   `json:"upstreamReconnecting"`
 	AuthAbnormal         bool   `json:"authAbnormal"`
 	MediaAddressInvalid  bool   `json:"mediaAddressInvalid"`
+
+	// v0.4.0 global fixed-capacity pool accounting. Each quantity is kept
+	// separate and must not be presented as another one:
+	//   - cacheCapacityBytes:     configured global shared cache budget;
+	//   - cacheUsedBytes:         valid bytes retained in live blocks;
+	//   - cacheReservedBytes:     window capacities reserved across sessions;
+	//   - contiguousForwardBytes: bytes ahead of the current read position;
+	//   - tempFileLogicalBytes:   logical size of active temp files;
+	//   - hotCacheBytes:          bytes held in the in-memory hot cache;
+	//   - tempDirUsedBytes:       all ebcache-*.dat files including residuals;
+	//   - tempBudgetBytes:        global temp-file budget (0 = not hybrid);
+	//   - tempResidualBytes:      tempDirUsedBytes minus active temp files.
+	CacheReservedBytes   int64 `json:"cacheReservedBytes"`
+	TempFileLogicalBytes int64 `json:"tempFileLogicalBytes"`
+	HotCacheBytes        int64 `json:"hotCacheBytes"`
+	TempDirUsedBytes     int64 `json:"tempDirUsedBytes"`
+	TempBudgetBytes      int64 `json:"tempBudgetBytes"`
+	TempResidualBytes    int64 `json:"tempResidualBytes"`
+
+	// v0.4.0 starvation and session diagnostics.
+	StarvationCount      int64 `json:"starvationCount"`
+	StarvationDurationMs int64 `json:"starvationDurationMs"`
+
+	// v0.4.0 optional EmbyBond co-scheduling state (never carries tokens).
+	FeedbackEnabled       bool   `json:"feedbackEnabled"`
+	FeedbackState         string `json:"feedbackState"`
+	FeedbackLastError     string `json:"feedbackLastError,omitempty"`
+	FeedbackLastSuccessAt int64  `json:"feedbackLastSuccessAt,omitempty"`
+	FeedbackDeviceID      string `json:"feedbackDeviceId,omitempty"`
+	FeedbackEndpoint      string `json:"feedbackEndpoint,omitempty"`
+
+	// v0.4.0 session/path details for the Android diagnostics page.
+	SessionID      string   `json:"sessionId,omitempty"`
+	MediaSessionID string   `json:"mediaSessionId,omitempty"`
+	TempDir        string   `json:"tempDir,omitempty"`
+	RecentLogs     []string `json:"recentLogs,omitempty"`
 }
 
 // Meter tracks cumulative byte counters and a 1-second rate sample.

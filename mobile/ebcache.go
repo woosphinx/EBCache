@@ -14,11 +14,12 @@ import (
 	"time"
 
 	"ebcache/internal/config"
+	"ebcache/internal/feedback"
 	"ebcache/internal/proxy"
 	"ebcache/internal/stats"
 )
 
-const Version = "0.3.0"
+const Version = "0.4.0"
 
 type running struct {
 	srv     *proxy.Server
@@ -125,4 +126,31 @@ func Status() stats.Snapshot {
 		return stats.Snapshot{ServiceRunning: false}
 	}
 	return r.srv.Status()
+}
+
+// SupportedFeedbackProtocols returns the Cache Feedback Protocol version range
+// implemented by this core ("1").
+func SupportedFeedbackProtocols() string { return feedback.SupportedProtocolRange }
+
+// NewDeviceID returns a new random, non-hardware device identifier. Android
+// persists it in private preferences and passes it back in config.feedback.
+func NewDeviceID() string { return feedback.RandomDeviceID() }
+
+// Pair performs the optional EmbyBond pairing handshake using the Go core's
+// dedicated client (no ambient proxy, redirects refused) and returns JSON with
+// token/endpoint/protocol_version for the Android secure credential store.
+func Pair(pairingAddress, deviceID, deviceName, pairingCode string) (string, error) {
+	res, err := feedback.Pair(context.Background(), pairingAddress, deviceID, deviceName, pairingCode)
+	if err != nil {
+		return "", err
+	}
+	raw, err := json.Marshal(struct {
+		ProtocolVersion int    `json:"protocol_version"`
+		Token           string `json:"token"`
+		Endpoint        string `json:"endpoint,omitempty"`
+	}{ProtocolVersion: res.ProtocolVersion, Token: res.Token, Endpoint: res.Endpoint})
+	if err != nil {
+		return "", errors.New("encode pairing result failed")
+	}
+	return string(raw), nil
 }

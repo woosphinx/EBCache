@@ -71,6 +71,7 @@ type fakeUpstream struct {
 	mu            sync.Mutex
 	outage        bool
 	ignoreRange   bool
+	mediaID       string
 	rangeReqs     int64
 	longRangeReqs int64
 	bytesServed   int64
@@ -99,6 +100,12 @@ func (f *fakeUpstream) setOutage(v bool) {
 func (f *fakeUpstream) setIgnoreRange(v bool) {
 	f.mu.Lock()
 	f.ignoreRange = v
+	f.mu.Unlock()
+}
+
+func (f *fakeUpstream) setMediaID(id string) {
+	f.mu.Lock()
+	f.mediaID = id
 	f.mu.Unlock()
 }
 
@@ -171,10 +178,14 @@ func (f *fakeUpstream) serveMedia(w http.ResponseWriter, r *http.Request) {
 	outage := f.outage
 	ignore := f.ignoreRange
 	rate := f.rate
+	mediaID := f.mediaID
 	f.mu.Unlock()
 	if outage {
 		http.Error(w, "simulated outage", http.StatusServiceUnavailable)
 		return
+	}
+	if mediaID != "" {
+		w.Header().Set("X-EmbyBond-Media-Id", mediaID)
 	}
 	rangeHdr := strings.TrimSpace(r.Header.Get("Range"))
 	spec := httprange.Parse(rangeHdr)

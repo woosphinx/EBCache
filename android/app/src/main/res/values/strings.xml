@@ -21,18 +21,21 @@
 
     <string name="label_service_status">服务状态</string>
     <string name="label_upstream_status">上游连接状态</string>
-    <string name="label_playback_cache_status">当前播放是否使用缓存</string>
+    <string name="label_playback_cache_status">播放缓存状态</string>
     <string name="label_upstream_address">上游服务器地址</string>
-    <string name="label_local_address">本地代理地址</string>
-    <string name="label_cache_usage">已使用缓存 / 总缓存容量</string>
+    <string name="label_local_address">本地播放地址</string>
+    <string name="label_cache_usage">已使用 / 总缓存容量</string>
+    <string name="label_cache_capacity">缓存容量（已用 / 总量）</string>
     <string name="label_download_rate">当前下载速度（上游 / 交付）</string>
-    <string name="label_contiguous">连续有效前向缓存量</string>
+    <string name="label_contiguous">当前前向缓存</string>
     <string name="label_reconnect_count">上游重连次数</string>
-    <string name="label_protection">预计缓存保护时间</string>
+    <string name="label_protection">预计缓存保护时长</string>
+    <string name="label_coscheduling">EmbyBond 协同状态</string>
     <string name="btn_settings">设置</string>
+    <string name="btn_diagnostics">诊断</string>
+    <string name="diagnostics_title">诊断与日志</string>
 
     <string name="settings_header">设置</string>
-    <string name="settings_subtitle">上游服务器、端口与缓存参数</string>
     <string name="label_upstream_url">上游服务器地址（Emby 或 EmbyBond）</string>
     <string name="hint_upstream_url">http://192.168.3.1:8096</string>
     <string name="label_port">本地监听端口（仅绑定 127.0.0.1）</string>
@@ -42,7 +45,20 @@
     <string name="btn_clear_cache">清理缓存</string>
     <string name="btn_save">保存设置</string>
     <string name="btn_back">返回</string>
-    <string name="settings_notice">提示：修改上游地址、端口、缓存容量或方式后，需要停止并重新启动服务才会生效。混合缓存使用应用私有临时目录，不需要存储权限。不同电视系统可能限制开机自启动；若开机后服务未启动，请打开本应用手动启动一次。</string>
+    <string name="settings_notice">提示：修改上游地址、端口、缓存容量或方式后，需要停止并重新启动服务才会生效。EmbyBond 协同调度为可选功能，关闭时 EBCache 仍可独立直连 Emby 使用；开启后需先完成配对，配对凭据保存在本机加密存储中。混合缓存使用应用私有临时目录，不需要存储权限。不同电视系统可能限制开机自启动；若开机后服务未启动，请打开本应用手动启动一次。</string>
+    <string name="settings_subtitle">上游服务器、端口、缓存参数与可选的 EmbyBond 协同调度</string>
+    <string name="settings_feedback_value_off">EmbyBond 协同调度：已关闭</string>
+    <string name="settings_feedback_value_on">EmbyBond 协同调度：已开启</string>
+    <string name="label_pairing_address">EmbyBond 配对地址（可选，关闭协同时不生效）</string>
+    <string name="hint_pairing_address">http://192.168.3.1:8098</string>
+    <string name="label_pairing_code">配对码（如路由器端要求，可选）</string>
+    <string name="hint_pairing_code">路由器显示的配对码</string>
+    <string name="action_pair">配对并保存凭据</string>
+    <string name="action_pairing">正在配对…</string>
+    <string name="pair_status_unpaired">协同连接状态：未配对</string>
+    <string name="pair_status_paired">协同连接状态：已保存配对凭据</string>
+    <string name="pair_status_failed">协同连接状态：配对失败</string>
+    <string name="err_feedback_needs_address">开启协同调度前请填写有效的 EmbyBond 配对地址</string>
 
     <string name="notif_channel_name">EBCache 缓存服务</string>
     <string name="notif_channel_desc">本地媒体缓存代理运行状态</string>
