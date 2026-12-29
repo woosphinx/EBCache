@@ -10,7 +10,7 @@
 
 - Go 核心：`0.4.0`（CLI `cmd/ebcache`、`mobile.Version`、`feedback.CoreVersion`）
 - Android TV：`0.4.0`（versionCode `400`）
-- Git 基线：`c98230b`（本版本提交号见最终交付摘要与 `git log`）
+- Git 基线：`c98230b`；v0.4.0 源码提交：`427d6b8`（APK `BuildConfig.GIT_COMMIT` 嵌入 `427d6b8`）
 - 反馈协议范围：Cache Feedback Protocol `v1`（字段集固定 18 项；`paused`/`playback_rate`/`estimated_bitrate_mbps` 无法可靠获取时严格发送 `null`）
 
 ### 新增与整改
@@ -52,7 +52,7 @@
 2. `TestV040SeekRecomputesForwardCache`：窗口外 Seek 后 `contiguousForwardBytes` 从新读取位重算，不再保留旧前向缓存量 → 通过
 3. `TestV040FeedbackUnreachableStandaloneCacheWorks`：反馈端口不可达时进入退避，独立缓存读取字节完全一致且状态正常 → 通过
 4. `TestProtocolV1JSONShape`、`TestV040FeedbackProtocolV1AndEndState`、`TestV040NoMediaIDNoFeedback`：协议恰好 18 个字段、未知值为 `null`、`seq` 递增、真实响应头 `X-EmbyBond-Media-Id` 才发送、停止事件发送 `playback_ended` → 通过
-5. 构建与静态验证：`gofmt -l` 无输出；`go vet ./...` 通过；`go test -count=1 -timeout=120s ./...` 全量通过（`internal/cache/config/feedback/httprange/prefetch/proxy` 均 ok，总耗时约 79 秒，其中 proxy 约 73 秒，含既有回归与 v0.4 定向测试）；Android `testDebugUnitTest` 全部通过，`assembleDebug` 成功，debug APK 产物 `dist/EBCache-v0.4.0-debug.apk`（final size/SHA-256 与源码提交短号见交付记录及 `android/README.md`）。未运行完整压力测试/循环矩阵/真实媒体播放。本轮本机仍无法运行 Go `-race`（缺 Windows cgo C 编译器），race 需由 Linux CI 或后续环境补跑
+5. 构建与静态验证：`gofmt -l` 无输出；`go vet ./...` 通过；`go test -count=1 -timeout=120s ./...` 全量通过（`internal/cache/config/feedback/httprange/prefetch/proxy` 均 ok，总耗时约 79 秒，其中 proxy 约 73 秒，含既有回归与 v0.4 定向测试）；Android `testDebugUnitTest` 7 项全部通过（`UiFormatTest` 4、`StatusDataTest` 3），`assembleDebug` 成功（`BUILD SUCCESSFUL`），debug APK 产物 `dist/EBCache-v0.4.0-debug.apk`：43,294,840 字节，SHA-256 `DC2A824C75236AD1E10DF515324305F80D32AF2CC74A42E189294B74C55DCA64`；`aapt dump badging` 为 `com.ebcache.tv` / versionName `0.4.0` / versionCode `400` / minSdk 24 / targetSdk 35；`apksigner verify` 通过（v2，Android Debug 证书）。未运行完整压力测试/循环矩阵/真实媒体播放。本轮本机仍无法运行 Go `-race`（缺 Windows cgo C 编译器），race 需由 Linux CI 或后续环境补跑
 
 ### 待实机/联调验证（本轮明确未执行）
 
