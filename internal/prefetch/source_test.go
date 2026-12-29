@@ -33,6 +33,27 @@ func TestProbeRejectsUnauthorizedRedirect(t *testing.T) {
 	}
 }
 
+func TestProbeNormalizesLinguistMPEGTSContentType(t *testing.T) {
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/vnd.trolltech.linguist")
+		w.Header().Set("Accept-Ranges", "bytes")
+		w.Header().Set("Content-Range", "bytes 0-0/1048576")
+		w.Header().Set("Content-Length", "1")
+		w.WriteHeader(http.StatusPartialContent)
+		_, _ = w.Write([]byte{0x47})
+	}))
+	defer target.Close()
+	u, _ := url.Parse(target.URL)
+	src := NewSource(u, http.DefaultTransport, nil)
+	info, err := src.Probe(context.Background(), http.Header{}, "/videos/1/stream.ts", "Static=true")
+	if err != nil {
+		t.Fatalf("probe failed: %v", err)
+	}
+	if info.ContentType != "video/mp2t" {
+		t.Fatalf("ContentType=%q want video/mp2t", info.ContentType)
+	}
+}
+
 func TestProbeAllowedRedirectStripsCredentials(t *testing.T) {
 	var sawAuth, sawCookie atomic.Bool
 	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

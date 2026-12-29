@@ -157,18 +157,18 @@ func (s *Session) prefetchLoop(ctx context.Context, gen uint64, win *cache.Windo
 		hdrs := s.headersSnapshot()
 
 		reqCtx, reqCancel := context.WithCancel(ctx)
+		// Do not arm the no-data watchdog until OpenRange returns headers.
+		// Real EmbyBond streams can take several seconds to open a new range
+		// (observed 3-7s on TCL), longer than the default 3s body-stall
+		// watchdog. Waiting for response headers is already bounded by the
+		// transport's ResponseHeaderTimeout; the watchdog targets a connected
+		// 206 body that silently stops delivering media bytes.
 		watchdog := newReadWatchdog(s.noDataTimeout, reqCancel)
-		watchdog.arm()
 		stream, err := s.src.OpenRange(reqCtx, hdrs, s.path, s.rawQuery, pos, -1, s.info)
-		watchdog.disarm()
 		if err != nil {
-			timedOut := watchdog.timedOut()
 			reqCancel()
 			if ctx.Err() != nil {
 				return
-			}
-			if timedOut {
-				err = errUpstreamNoData
 			}
 			if errors.Is(err, prefetch.ErrEntityChanged) {
 				s.invalidate(gen, err)
@@ -206,6 +206,11 @@ func (s *Session) prefetchLoop(ctx context.Context, gen uint64, win *cache.Windo
 
 		backoff = 300 * time.Millisecond
 		s.setConnected(gen, true)
+		if stream.MediaSessionID != "" && stream.MediaSessionID != s.info.MediaSessionID {
+			s.mu.Lock()
+			s.info.MediaSessionID = stream.MediaSessionID
+			s.mu.Unlock()
+		}
 
 		pausedIdle := false
 		for {
@@ -498,6 +503,7 @@ func (s *Session) recordRetryError(gen uint64, err error) {
 	s.mu.Unlock()
 	s.mgr.noteError(msg)
 	s.mgr.meter.AddReconnect()
+	s.reconnects.Add(1)
 }
 
 func (s *Session) recordNonFatalError(gen uint64, err error) {

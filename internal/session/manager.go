@@ -522,6 +522,74 @@ func (m *Manager) Status() stats.Snapshot {
 	return snap
 }
 
+// CacheFeedback is the lightweight read-only feedback payload consumed by
+// EmbyBond's adaptive scheduler. It never carries URLs, tokens or headers.
+type CacheFeedback struct {
+	SessionID                 string   `json:"session_id"`
+	MediaSessionID            string   `json:"media_session_id"`
+	ContiguousForwardBytes    int64    `json:"contiguous_forward_bytes"`
+	CacheCapacityBytes        int64    `json:"cache_capacity_bytes"`
+	ForwardHighWatermarkBytes int64    `json:"forward_high_watermark_bytes"`
+	ForwardLowWatermarkBytes  int64    `json:"forward_low_watermark_bytes"`
+	StarvationCount           int64    `json:"starvation_count"`
+	ReconnectCount            int64    `json:"reconnect_count"`
+	EstimatedBitrateMbps      *float64 `json:"estimated_bitrate_mbps"`
+	PlaybackActive            bool     `json:"playback_active"`
+	CacheState                string   `json:"cache_state,omitempty"`
+	UpdatedAt                 int64    `json:"updated_at"`
+}
+
+// Feedback returns the current primary media session's cache watermark. The
+// scheduler in EmbyBond owns all bandwidth decisions; EBCache only reports
+// measured cache occupancy and playback activity.
+func (m *Manager) Feedback() CacheFeedback {
+	fb := CacheFeedback{CacheCapacityBytes: m.cfg.CapacityBytes(), UpdatedAt: time.Now().UnixMilli()}
+	snap := m.Status()
+	fb.CacheState = snap.CacheState
+	m.mu.Lock()
+	sessions := make([]*Session, 0, len(m.sessions))
+	for _, s := range m.sessions {
+		sessions = append(sessions, s)
+	}
+	m.mu.Unlock()
+	var primary *Session
+	var primaryAt time.Time
+	for _, s := range sessions {
+		s.mu.Lock()
+		active := !s.closed && !s.invalid && s.stoppedAt.IsZero()
+		at := s.lastAccess
+		s.mu.Unlock()
+		if !active {
+			continue
+		}
+		if primary == nil || at.After(primaryAt) {
+			primary = s
+			primaryAt = at
+		}
+	}
+	if primary == nil {
+		return fb
+	}
+	primary.mu.Lock()
+	fwd := primary.fetchOffset - primary.readOffset
+	if fwd < 0 {
+		fwd = 0
+	}
+	fb.SessionID = primary.id
+	fb.MediaSessionID = primary.info.MediaSessionID
+	fb.ContiguousForwardBytes = fwd
+	fb.ForwardHighWatermarkBytes = primary.highBytes
+	fb.ForwardLowWatermarkBytes = primary.lowBytes
+	if primary.capacity > 0 {
+		fb.CacheCapacityBytes = primary.capacity
+	}
+	fb.StarvationCount = primary.starvations.Load()
+	fb.ReconnectCount = primary.reconnects.Load()
+	fb.PlaybackActive = primary.mainActive && primary.stoppedAt.IsZero() && !primary.closed && !primary.invalid
+	primary.mu.Unlock()
+	return fb
+}
+
 func round2(v float64) float64 {
 	return float64(int64(v*100+0.5)) / 100
 }

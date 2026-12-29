@@ -70,11 +70,12 @@ const (
 // MediaInfo is the validated immutable-entity metadata of a cacheable media
 // resource.
 type MediaInfo struct {
-	Total        int64  `json:"total"`
-	ETag         string `json:"etag,omitempty"`
-	LastModified string `json:"last_modified,omitempty"`
-	ContentType  string `json:"content_type"`
-	AcceptRanges string `json:"accept_ranges,omitempty"`
+	Total          int64  `json:"total"`
+	ETag           string `json:"etag,omitempty"`
+	LastModified   string `json:"last_modified,omitempty"`
+	ContentType    string `json:"content_type"`
+	AcceptRanges   string `json:"accept_ranges,omitempty"`
+	MediaSessionID string `json:"media_session_id,omitempty"`
 }
 
 // Changed reports whether a later upstream response proves the media entity
@@ -97,12 +98,13 @@ func (m MediaInfo) Changed(other MediaInfo) bool {
 
 // RangeStream is an open upstream 206 response.
 type RangeStream struct {
-	Body         io.ReadCloser
-	Start        int64
-	End          int64
-	Total        int64
-	ETag         string
-	LastModified string
+	Body           io.ReadCloser
+	Start          int64
+	End            int64
+	Total          int64
+	ETag           string
+	LastModified   string
+	MediaSessionID string
 }
 
 // Source is a single-upstream HTTP media client.
@@ -287,22 +289,33 @@ func (b *boundedBody) Read(p []byte) (int, error) {
 
 func (b *boundedBody) Close() error { return b.rc.Close() }
 
-func cacheableContentType(ct string) bool {
+// cacheableContentType normalizes accepted media MIME types. Some Emby /
+// EmbyBond deployments serve .ts / .mpegts streams as
+// "text/vnd.trolltech.linguist" because .ts collides with Qt translation
+// sources in the local MIME table. Treat that known mislabel deterministically
+// as MPEG-TS video instead of silently bypassing caching for every recording.
+func cacheableContentType(ct string) (string, bool) {
 	ct = strings.ToLower(strings.TrimSpace(ct))
 	if i := strings.IndexByte(ct, ';'); i >= 0 {
 		ct = strings.TrimSpace(ct[:i])
 	}
 	if ct == "" {
-		return false
+		return "", false
+	}
+	if ct == "text/vnd.trolltech.linguist" {
+		return "video/mp2t", true
 	}
 	if strings.HasPrefix(ct, "video/") || strings.HasPrefix(ct, "audio/") {
-		return true
+		return ct, true
 	}
 	switch ct {
 	case "application/octet-stream", "binary/octet-stream", "application/x-matroska", "application/mp4":
-		return true
+		return ct, true
 	}
-	return strings.HasPrefix(ct, "application/x-") && !strings.Contains(ct, "mpegurl") && !strings.Contains(ct, "dash")
+	if strings.HasPrefix(ct, "application/x-") && !strings.Contains(ct, "mpegurl") && !strings.Contains(ct, "dash") {
+		return ct, true
+	}
+	return "", false
 }
 
 // Probe validates that the request path supports a stable single byte range by
@@ -334,9 +347,9 @@ func (s *Source) Probe(ctx context.Context, hdr http.Header, reqPath, rawQuery s
 	if total < minCacheableTotal {
 		return nil, fmt.Errorf("%w: media too small", ErrNotCacheable)
 	}
-	ct := resp.Header.Get("Content-Type")
-	if !cacheableContentType(ct) {
-		return nil, fmt.Errorf("%w: content-type %s", ErrNotCacheable, ct)
+	ct, okCT := cacheableContentType(resp.Header.Get("Content-Type"))
+	if !okCT {
+		return nil, fmt.Errorf("%w: content-type %s", ErrNotCacheable, resp.Header.Get("Content-Type"))
 	}
 	if resp.ContentLength >= 0 && resp.ContentLength != 1 {
 		return nil, fmt.Errorf("%w: probe Content-Length %d", ErrNotCacheable, resp.ContentLength)
@@ -346,11 +359,12 @@ func (s *Source) Probe(ctx context.Context, hdr http.Header, reqPath, rawQuery s
 		return nil, fmt.Errorf("%w: probe body incomplete", ErrNotCacheable)
 	}
 	return &MediaInfo{
-		Total:        total,
-		ETag:         strings.TrimSpace(resp.Header.Get("ETag")),
-		LastModified: strings.TrimSpace(resp.Header.Get("Last-Modified")),
-		ContentType:  ct,
-		AcceptRanges: resp.Header.Get("Accept-Ranges"),
+		Total:          total,
+		ETag:           strings.TrimSpace(resp.Header.Get("ETag")),
+		LastModified:   strings.TrimSpace(resp.Header.Get("Last-Modified")),
+		ContentType:    ct,
+		AcceptRanges:   resp.Header.Get("Accept-Ranges"),
+		MediaSessionID: strings.TrimSpace(resp.Header.Get("X-EmbyBond-Media-Id")),
 	}, nil
 }
 
@@ -410,12 +424,13 @@ func (s *Source) OpenRange(ctx context.Context, hdr http.Header, reqPath, rawQue
 	}
 	declared := crEnd - crStart + 1
 	return &RangeStream{
-		Body:         &boundedBody{rc: resp.Body, remaining: declared},
-		Start:        crStart,
-		End:          crEnd,
-		Total:        crTotal,
-		ETag:         etag,
-		LastModified: lm,
+		Body:           &boundedBody{rc: resp.Body, remaining: declared},
+		Start:          crStart,
+		End:            crEnd,
+		Total:          crTotal,
+		ETag:           etag,
+		LastModified:   lm,
+		MediaSessionID: strings.TrimSpace(resp.Header.Get("X-EmbyBond-Media-Id")),
 	}, nil
 }
 

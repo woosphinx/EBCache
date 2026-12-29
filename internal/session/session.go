@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"ebcache/internal/cache"
@@ -66,6 +67,10 @@ type Session struct {
 	lastErr           string
 	wake              chan struct{}
 	wg                sync.WaitGroup
+
+	// v0.3.2 per-session feedback counters (exported read-only via Feedback).
+	starvations atomic.Int64
+	reconnects  atomic.Int64
 }
 
 func (s *Session) Total() int64 { return s.total }
@@ -280,10 +285,21 @@ func (s *Session) serve(ctx context.Context, w http.ResponseWriter, gen uint64, 
 	pos := start
 	wroteHeader := false
 	flusher, _ := w.(http.Flusher)
+	starving := false
 	for pos <= end {
 		want := int64(len(buf))
 		if rem := end - pos + 1; rem < want {
 			want = rem
+		}
+		// v0.3.2: count a cache-starvation wait once per transition when the
+		// main playback reader reaches the contiguous cached frontier and has to
+		// block in ReadAt waiting for upstream prefetch.
+		if isMain && !s.generationDegraded(gen) {
+			waiting := pos >= win.ContiguousEnd()
+			if waiting && !starving {
+				s.starvations.Add(1)
+			}
+			starving = waiting
 		}
 		var n int
 		var err error

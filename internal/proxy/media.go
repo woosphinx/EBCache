@@ -37,8 +37,8 @@ func isMediaCandidate(r *http.Request) bool {
 	if p == "" || p == "/" {
 		return false
 	}
-	// HLS/DASH/segments/subtitles/statics are explicitly pass-through in v0.1.
-	for _, suf := range []string{".m3u8", ".mpd", ".m4s", ".ts", ".vtt", ".srt", ".ass", ".ssa", ".sub", ".idx"} {
+	// HLS/DASH/subtitles/statics are explicitly pass-through in v0.1.
+	for _, suf := range []string{".m3u8", ".mpd", ".m4s", ".vtt", ".srt", ".ass", ".ssa", ".sub", ".idx"} {
 		if strings.HasSuffix(p, suf) {
 			return false
 		}
@@ -52,6 +52,13 @@ func isMediaCandidate(r *http.Request) bool {
 	q := r.URL.Query()
 	if q.Get("LiveStreamId") != "" {
 		return false
+	}
+	// Emby's direct MPEG-TS stream endpoints end in ".ts" (for example
+	// /videos/{id}/stream.ts?Static=true), whereas HLS segments live under
+	// /hls or outside Emby's /videos/.../stream route. Keep full video
+	// streams cacheable while still passing HLS segments through.
+	if strings.HasSuffix(p, ".ts") {
+		return strings.Contains(p, "/videos/") && strings.Contains(p, "/stream")
 	}
 	// EmbyBond's own media mapping endpoint is always a media candidate.
 	if strings.HasPrefix(p, "/__embybond/media/") {
@@ -86,10 +93,8 @@ func uncachedMediaReason(r *http.Request) string {
 			return "HLS/DASH 流媒体本轮不支持缓存"
 		}
 	}
-	for _, suf := range []string{".m4s", ".ts"} {
-		if strings.HasSuffix(p, suf) {
-			return "HLS/DASH 分段请求不缓存"
-		}
+	if strings.HasSuffix(p, ".m4s") || strings.HasSuffix(p, ".ts") {
+		return "HLS/DASH 分段请求不缓存"
 	}
 	for _, suf := range []string{".vtt", ".srt", ".ass", ".ssa", ".sub", ".idx"} {
 		if strings.HasSuffix(p, suf) {

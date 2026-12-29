@@ -117,9 +117,30 @@ func (s *Server) handleLocal(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
 	case "/__ebcache/status":
 		snap := s.mgr.Status()
+		fb := s.mgr.Feedback()
+		payload := struct {
+			*stats.Snapshot
+			SessionID                 string `json:"sessionId,omitempty"`
+			MediaSessionID            string `json:"mediaSessionId,omitempty"`
+			ForwardHighWatermarkBytes int64  `json:"forwardHighWatermarkBytes"`
+			ForwardLowWatermarkBytes  int64  `json:"forwardLowWatermarkBytes"`
+			StarvationCount           int64  `json:"starvationCount"`
+		}{
+			Snapshot:                  &snap,
+			SessionID:                 fb.SessionID,
+			MediaSessionID:            fb.MediaSessionID,
+			ForwardHighWatermarkBytes: fb.ForwardHighWatermarkBytes,
+			ForwardLowWatermarkBytes:  fb.ForwardLowWatermarkBytes,
+			StarvationCount:           fb.StarvationCount,
+		}
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
-		_ = json.NewEncoder(w).Encode(snap)
+		_ = json.NewEncoder(w).Encode(payload)
+	case "/__ebcache/feedback":
+		fb := s.mgr.Feedback()
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		_ = json.NewEncoder(w).Encode(fb)
 	case "/__ebcache/healthz":
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = w.Write([]byte("ok\n"))

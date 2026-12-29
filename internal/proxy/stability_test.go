@@ -34,6 +34,8 @@ type controlledUpstream struct {
 	stallAfter     int64
 	forcedStatus   int
 	forcedForRange bool
+	contentType    string
+	headerDelay    time.Duration
 }
 
 func newControlledUpstream(t *testing.T, total int64) *controlledUpstream {
@@ -45,6 +47,15 @@ func newControlledUpstream(t *testing.T, total int64) *controlledUpstream {
 
 func (u *controlledUpstream) URL() string { return u.srv.URL }
 
+func (u *controlledUpstream) mediaContentType() string {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.contentType != "" {
+		return u.contentType
+	}
+	return "video/mp4"
+}
+
 func (u *controlledUpstream) starts() (longs []int64, nonProbe int) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -53,13 +64,15 @@ func (u *controlledUpstream) starts() (longs []int64, nonProbe int) {
 }
 
 func (u *controlledUpstream) handle(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != "/movie.mp4" && r.URL.Path != "/Videos/1/stream" {
+	switch r.URL.Path {
+	case "/movie.mp4", "/Videos/1/stream", "/Videos/1/stream.ts", "/Videos/1/stream.mpegts":
+	default:
 		http.NotFound(w, r)
 		return
 	}
 	rangeHdr := strings.TrimSpace(r.Header.Get("Range"))
 	if rangeHdr == "" {
-		w.Header().Set("Content-Type", "video/mp4")
+		w.Header().Set("Content-Type", u.mediaContentType())
 		w.Header().Set("Accept-Ranges", "bytes")
 		w.Header().Set("ETag", `"v1"`)
 		w.Header().Set("Content-Length", fmt.Sprint(u.total))
@@ -94,13 +107,21 @@ func (u *controlledUpstream) handle(w http.ResponseWriter, r *http.Request) {
 		stall = true
 	}
 	stallAfter := u.stallAfter
+	headerDelay := u.headerDelay
 	u.mu.Unlock()
 
 	if forced != 0 {
 		http.Error(w, "forced upstream error", forced)
 		return
 	}
-	w.Header().Set("Content-Type", "video/mp4")
+	if headerDelay > 0 && !isProbe && length > 64<<10 {
+		select {
+		case <-r.Context().Done():
+			return
+		case <-time.After(headerDelay):
+		}
+	}
+	w.Header().Set("Content-Type", u.mediaContentType())
 	w.Header().Set("Accept-Ranges", "bytes")
 	w.Header().Set("ETag", `"v1"`)
 	w.Header().Set("Content-Range", httprange.FormatContentRange(start, end, u.total))
@@ -564,4 +585,76 @@ func TestConcurrentSeekAndGenerationSwitch(t *testing.T) {
 		// Server is closed above; status should not claim live sessions.
 		t.Fatalf("manager close left active sessions=%d", st.ActiveSessions)
 	}
+}
+
+// Regression: real EmbyBond opens a new Range response slowly (3-7s observed
+// on the TCL LAN) without sending response headers yet. The no-data watchdog
+// covers stalls after a 206 starts, not time-to-first-header, so slow headers
+// must not trigger a reconnect loop.
+func TestSlowRangeHeadersAreNotKilledByBodyWatchdog(t *testing.T) {
+	const total = 8 << 20
+	up := newControlledUpstream(t, total)
+	up.headerDelay = 1500 * time.Millisecond
+	cfg := withNoDataTimeout(testConfig(up.URL()), 1)
+	_, ts := newProxy(t, cfg)
+
+	client := &http.Client{Timeout: 8 * time.Second}
+	req, _ := http.NewRequest("GET", ts.URL+"/movie.mp4", nil)
+	req.Header.Set("Range", "bytes=0-1048575")
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusPartialContent || len(body) != 1<<20 || !up.pd.equal(body, 0) {
+		t.Fatalf("slow-header range failed status=%d len=%d", resp.StatusCode, len(body))
+	}
+	st := getStatus(t, ts.URL)
+	if st.ReconnectCount != 0 {
+		t.Fatalf("slow headers were treated as no-data stall: reconnects=%d lastError=%q", st.ReconnectCount, st.LastError)
+	}
+}
+
+// Regression: Emby/EmbyBond can label an MPEG-TS stream with the .ts/Qt MIME
+// collision "text/vnd.trolltech.linguist" and the direct stream URL ends in
+// .ts. EBCache must still treat it as cacheable video and return video/mp2t.
+func TestMPEGTSStreamWithLinguistContentTypeUsesCache(t *testing.T) {
+	const total = 16 << 20
+	up := newControlledUpstream(t, total)
+	up.contentType = "text/vnd.trolltech.linguist"
+	cfg := testConfig(up.URL())
+	cfg.Cache.CapacityMiB = 16
+	cfg.Cache.BackwardMiB = 1
+	cfg.Prefetch.HighWatermark = 0.5
+	cfg.Prefetch.LowWatermark = 0.25
+	_, ts := newProxy(t, cfg)
+
+	req, _ := http.NewRequest("GET", ts.URL+"/Videos/1/stream.ts?Static=true", nil)
+	req.Header.Set("Range", "bytes=0-")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusPartialContent {
+		t.Fatalf("status=%d want 206", resp.StatusCode)
+	}
+	if got := resp.Header.Get("Content-Type"); got != "video/mp2t" {
+		t.Fatalf("Content-Type=%q want video/mp2t", got)
+	}
+	body := make([]byte, 1<<20)
+	if _, err := io.ReadFull(resp.Body, body); err != nil {
+		t.Fatal(err)
+	}
+	if !up.pd.equal(body, 0) {
+		t.Fatal("mpegts body mismatch")
+	}
+	waitFor(t, 3*time.Second, "mpegts cache session", func() bool {
+		st := getStatus(t, ts.URL)
+		return st.ActiveSessions == 1 && st.CacheUsedBytes > 0 && st.ContiguousForwardBytes >= 2<<20 && st.PlaybackUsingCache
+	})
 }

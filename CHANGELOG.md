@@ -6,6 +6,11 @@ This file is the single canonical version history for EmbyCache (formerly docume
 
 - Docs: adopt EmbyCache as the public-facing product name, introduce English and Simplified Chinese README files, and separate installation/technical documentation from version history. 文档品牌更新，不涉及程序内部名称、APK、仓库地址或版本号变更。
 
+## v0.3.2 — 2026-12-29 (Go core source)
+
+- Add loopback cache feedback, media identity, forward watermarks, starvation and reconnect counters. Android APK version unchanged.
+- 同步缓存核心的预读、会话反馈与断流恢复改进，未更新电视安装包。
+
 ## v0.3.0 — 2026-12-28
 
 稳定性整改：上游无数据看门狗、缓存生命周期与并发安全、主播放/探测/Seek 隔离、错误分类与实体校验、普通完整 GET 缓存兼容（源码、自动化测试与 debug APK 构建已完成；发布后实机反馈见下文）。
