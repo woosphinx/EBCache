@@ -44,6 +44,10 @@
   - 新增 [`docs/feedback-protocol-v1.md`](docs/feedback-protocol-v1.md)：字段表、端点、发送行为、配对约定、兼容性说明与 EmbyBond 侧待对接项
   - README、`config.example.json`、`android/README.md` 更新至 v0.4.0
 
+### 修复（2026-12-30，TCL 实机反馈）
+
+- Android TV 设置页所有 `EditText` 显式绑定点击监听并在点击/确认键时请求焦点与调用 `InputMethodManager.showSoftInput`；修复配对地址、配对码输入框按遥控器确认键不弹输入法而被焦点导航跳到“停止服务”的问题（上游地址、本地端口输入框同步修复）
+
 ### 有限验证（2026-12-29，本机 Windows，不连接电视/路由器/真实媒体）
 
 按任务书仅执行 5 项有限验证（测试总耗时约数秒，不含首次编译）：

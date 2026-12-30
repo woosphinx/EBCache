@@ -2,9 +2,11 @@ package com.ebcache.tv
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Context
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
@@ -63,6 +65,11 @@ class SettingsActivity : Activity() {
             btnCapacity, btnMode, btnAutoStart, btnFeedbackEnabled, btnPair,
             btnToggle, btnClearCache, btnSave, btnBack
         ).forEach { it.useCustomFocusHighlight() }
+        // On Android TV an EditText without an OnClickListener does not consume
+        // DPAD_CENTER, so focus navigation skips it instead of opening the IME.
+        // Bind an explicit click handler for every input field (including the
+        // pairing address/code fields) to request focus and show the keyboard.
+        listOf(etUpstream, etPort, etPairingAddress, etPairingCode).forEach { bindEditText(it) }
 
         capacityMib = Prefs.capacityMib(this).takeIf { it in capacityOptions } ?: Prefs.DEFAULT_CAPACITY_MIB
         cacheMode = Prefs.mode(this).takeIf { it in modeKeys } ?: Prefs.DEFAULT_MODE
@@ -98,6 +105,23 @@ class SettingsActivity : Activity() {
         super.onResume()
         updateRunningUi()
         updatePairStatus()
+    }
+
+    private fun bindEditText(edit: EditText) {
+        edit.isFocusable = true
+        edit.isFocusableInTouchMode = true
+        edit.setOnClickListener { showKeyboard(edit) }
+    }
+
+    private fun showKeyboard(edit: EditText) {
+        edit.requestFocus()
+        edit.isCursorVisible = true
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        edit.post {
+            val end = edit.text?.length ?: 0
+            edit.setSelection(end)
+            imm.showSoftInput(edit, InputMethodManager.SHOW_IMPLICIT)
+        }
     }
 
     override fun onDestroy() {
