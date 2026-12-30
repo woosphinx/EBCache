@@ -11,6 +11,7 @@
 - `StatusData.kt` 解析 v0.4 新增状态字段；Go 状态接口返回细分缓存状态（正常预读/缓存充足/等待上游/下游暂停/缓存饥饿/上游重连/播放已结束）
 - Android `versionCode 400 / versionName 0.4.0`；`build.gradle.kts` 构建期从 `.git` 读取短提交号写入 `BuildConfig.GIT_COMMIT`
 - 后台服务/Gomobile 生命周期不变：界面切换不重复创建预读或反馈任务；协同关闭时保持独立直连缓存
+- 2026-12-30 TCL 实机修复：设置页所有输入框（含配对地址、配对码）显式绑定点击监听，按遥控器确认键请求焦点并弹出输入法；修复此前确认键被焦点导航跳到“停止服务”的问题
 
 ## v0.3.0 已具备
 
@@ -124,7 +125,7 @@ cd ..
 | --- | --- |
 | `gomobile bind`（arm64 + armv7，API 24+） | 成功生成 AAR，含 `arm64-v8a/libgojni.so`、`armeabi-v7a/libgojni.so` 以及 v0.4 导出方法 `version/defaultConfigJSON/start/stop/statusJSON/supportedFeedbackProtocols/newDeviceID/pair` |
 | JVM 单元测试 `testDebugUnitTest` | 7 项全部通过（`UiFormatTest` 4 项、`StatusDataTest` 3 项） |
-| `assembleDebug` | 成功构建（`BUILD SUCCESSFUL`），产物 `dist/EBCache-v0.4.0-debug.apk`：43,294,840 字节，SHA-256 `DC2A824C75236AD1E10DF515324305F80D32AF2CC74A42E189294B74C55DCA64`（debug 签名，仅用于实机验证；源码提交 `427d6b8` 嵌入 `BuildConfig.GIT_COMMIT`） |
+| `assembleDebug` | 成功构建（`BUILD SUCCESSFUL`），产物 `dist/EBCache-v0.4.0-debug.apk`：43,294,840 字节，SHA-256 `22A1655CEAE5063C1E88795A950FC4F79D9FFCAF6927B0727AA335AD6C3651A1`（debug 签名，仅用于实机验证；2026-12-30 输入法修复提交 `c45f2ba` 嵌入 `BuildConfig.GIT_COMMIT`） |
 | `aapt dump badging` | 包名 `com.ebcache.tv`，versionName `0.4.0`（versionCode 400），minSdk 24，targetSdk 35，原生架构 `arm64-v8a`、`armeabi-v7a`，Leanback 启动 Activity |
 | `apksigner verify` | 通过（APK Signature Scheme v2，Android Debug 证书） |
 | 合并后 Manifest | `EbCacheService` 为 `specialUse` 前台服务并含用途 property；`SettingsActivity`/`DiagnosticsActivity`/`EbCacheService` 不导出；`BootReceiver` 仅监听 BOOT_COMPLETED/MY_PACKAGE_REPLACED |

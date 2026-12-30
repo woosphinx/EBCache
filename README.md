@@ -258,7 +258,7 @@ HLS（`.m3u8`/分段）、DASH（`.mpd`/`.m4s`）、动态转码（无稳定 206
 | `TestV040SeekRecomputesForwardCache` | 通过：窗口外 Seek 后 `contiguousForwardBytes` 从新读取位重算 |
 | `TestV040FeedbackUnreachableStandaloneCacheWorks` | 通过：反馈端点不可达进入退避，独立缓存读取字节完全一致 |
 | `TestProtocolV1JSONShape` / `TestV040FeedbackProtocolV1AndEndState` / `TestV040NoMediaIDNoFeedback` | 通过：协议恰好 18 字段与 `null` 编码、`seq` 递增、仅真实 `X-EmbyBond-Media-Id` 才发送、停止发送 `playback_ended` |
-| Android 构建 | `gomobile bind`、`testDebugUnitTest`（7 项通过）、`assembleDebug` 全部成功，产物 `dist/EBCache-v0.4.0-debug.apk`：43,294,840 字节，SHA-256 `DC2A824C75236AD1E10DF515324305F80D32AF2CC74A42E189294B74C55DCA64`（源码提交 `427d6b8`） |
+| Android 构建 | `gomobile bind`、`testDebugUnitTest`（7 项通过）、`assembleDebug` 全部成功，产物 `dist/EBCache-v0.4.0-debug.apk`：43,294,840 字节，SHA-256 `22A1655CEAE5063C1E88795A950FC4F79D9FFCAF6927B0727AA335AD6C3651A1`（2026-12-30 输入法修复提交 `c45f2ba`） |
 | APK 元数据/签名 | 包名 `com.ebcache.tv`，versionName `0.4.0`（versionCode 400），minSdk 24，targetSdk 35，`apksigner verify` 通过（v2，Android Debug 证书） |
 
 **本机仍无法运行 Go `-race`**（缺 Windows cgo C 编译器）；race 由 Linux CI 或后续环境补跑。**未验证**：TCL 实机安装/遥控器操作/新设置与诊断页/配对流程/真实播放与饥饿统计/退出播放器后缓存释放（第 8 项）、EmbyBond 服务端真实反馈与配对端点联调、真实媒体会话 ID 注入。未验证前不声称 APK 已在 TCL 上运行成功。
