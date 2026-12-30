@@ -137,7 +137,7 @@ func (c *Config) Finalize() error {
 	}
 	up := strings.TrimSpace(c.Upstream)
 	if up == "" {
-		return errors.New("upstream is required (for example http://192.168.3.1:8096)")
+		return errors.New("upstream is required (for example http://192.168.1.1:8096)")
 	}
 	u, err := url.Parse(up)
 	if err != nil {

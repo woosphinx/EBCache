@@ -25,7 +25,7 @@ const version = "0.4.0"
 func main() {
 	var (
 		configPath = flag.String("config", "", "path to JSON config file")
-		upstream   = flag.String("upstream", "", "upstream Emby/EmbyBond URL, e.g. http://192.168.3.1:8096")
+		upstream   = flag.String("upstream", "", "upstream Emby/EmbyBond URL, e.g. http://192.168.1.1:8096")
 		listen     = flag.String("listen", "", "local proxy listen address (default 127.0.0.1:18096)")
 		cacheMiB   = flag.Int64("cache-mib", 0, "cache capacity in MiB (default 512)")
 		mode       = flag.String("mode", "", "cache mode: memory or hybrid")

@@ -588,7 +588,7 @@ func TestConcurrentSeekAndGenerationSwitch(t *testing.T) {
 }
 
 // Regression: real EmbyBond opens a new Range response slowly (3-7s observed
-// on the TCL LAN) without sending response headers yet. The no-data watchdog
+// on the Android TV LAN) without sending response headers yet. The no-data watchdog
 // covers stalls after a 206 starts, not time-to-first-header, so slow headers
 // must not trigger a reconnect loop.
 func TestSlowRangeHeadersAreNotKilledByBodyWatchdog(t *testing.T) {

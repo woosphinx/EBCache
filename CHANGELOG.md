@@ -10,7 +10,7 @@
 
 - Go 核心：`0.4.0`（CLI `cmd/ebcache`、`mobile.Version`、`feedback.CoreVersion`）
 - Android TV：`0.4.0`（versionCode `400`）
-- Git 基线：`c98230b`；v0.4.0 源码提交：`427d6b8`；2026-12-30 TCL 输入法修复提交：`c45f2ba`（最终 APK `BuildConfig.GIT_COMMIT` 嵌入 `c45f2ba`）
+- Git 基线：`c98230b`；v0.4.0 源码提交：`427d6b8`；2026-12-30 Android TV 输入法修复提交：`c45f2ba`（最终 APK `BuildConfig.GIT_COMMIT` 嵌入 `c45f2ba`）
 - 反馈协议范围：Cache Feedback Protocol `v1`（字段集固定 18 项；`paused`/`playback_rate`/`estimated_bitrate_mbps` 无法可靠获取时严格发送 `null`）
 
 ### 新增与整改
@@ -44,7 +44,7 @@
   - 新增 [`docs/feedback-protocol-v1.md`](docs/feedback-protocol-v1.md)：字段表、端点、发送行为、配对约定、兼容性说明与 EmbyBond 侧待对接项
   - README、`config.example.json`、`android/README.md` 更新至 v0.4.0
 
-### 修复（2026-12-30，TCL 实机反馈）
+### 修复（2026-12-30，Android TV 实机反馈）
 
 - Android TV 设置页所有 `EditText` 显式绑定点击监听并在点击/确认键时请求焦点与调用 `InputMethodManager.showSoftInput`；修复配对地址、配对码输入框按遥控器确认键不弹输入法而被焦点导航跳到“停止服务”的问题（上游地址、本地端口输入框同步修复）
 
@@ -60,14 +60,14 @@
 
 ### 待实机/联调验证（本轮明确未执行）
 
-- TCL 电视安装 v0.4.0 APK、遥控器操作新设置/诊断页、配对流程与新界面焦点
-- TCL 实机播放验证（含第 8 项“退出播放器后缓存停止释放”及 v0.4 新状态/饥饿统计）
+- Android TV 设备安装 v0.4.0 APK、遥控器操作新设置/诊断页、配对流程与新界面焦点
+- Android TV 实机播放验证（含第 8 项“退出播放器后缓存停止释放”及 v0.4 新状态/饥饿统计）
 - EmbyBond 服务端提供匹配的 `POST /__embybond/cache-feedback/v1` 与 `POST /__embybond/cache-pair/v1` 后，做真实路由器协同调度联调与认证/断网退避测试
 - 真实 Emby 媒体会话 ID 响应头分发（EmbyBond 注入）与现场码率/倍速/暂停数据（当前协议按规范发送 `null`）
 
 ## v0.3.0 — 2026-12-28
 
-稳定性整改：上游无数据看门狗、缓存生命周期与并发安全、主播放/探测/Seek 隔离、错误分类与实体校验、普通完整 GET 缓存兼容（源码、自动化测试与 debug APK 构建已完成，待 TCL 实机验证）。
+稳定性整改：上游无数据看门狗、缓存生命周期与并发安全、主播放/探测/Seek 隔离、错误分类与实体校验、普通完整 GET 缓存兼容（源码、自动化测试与 debug APK 构建已完成，待 Android TV 实机验证）。
 
 ### 新增与整改
 
@@ -116,13 +116,13 @@
 
 ### 尚未完成
 
-- TCL 电视实机 8 项验证（安装启动、配置上游、登录/媒体库/播放、连续前向缓存增长、模拟上游短时中断继续读取缓存、恢复后缓存增长、拖动进度条恢复、退出播放器缓存任务停止释放）
+- Android TV 设备实机 8 项验证（安装启动、配置上游、登录/媒体库/播放、连续前向缓存增长、模拟上游短时中断继续读取缓存、恢复后缓存增长、拖动进度条恢复、退出播放器缓存任务停止释放）
 - 正式发布签名（当前为 debug 签名 APK，仅用于实机验证）
 - 可靠码率来源与缓存保护时间计算（当前仍返回 `null`）
 
 ## v0.2.0 — 2026-12-28
 
-Android TV 客户端、gomobile 绑定与完整构建工具链（源码与 APK 构建已完成，待 TCL 实机验证）。
+Android TV 客户端、gomobile 绑定与完整构建工具链（源码与 APK 构建已完成，待 Android TV 实机验证）。
 
 ### 新增
 
@@ -151,7 +151,7 @@ Android TV 客户端、gomobile 绑定与完整构建工具链（源码与 APK �
 
 ### 尚未完成
 
-- TCL 电视实机验证（安装、界面与遥控器焦点、前台服务后台存活、开机自启动、休眠唤醒、真实 Emby/EmbyBond 播放与六项验收）
+- Android TV 设备实机验证（安装、界面与遥控器焦点、前台服务后台存活、开机自启动、休眠唤醒、真实 Emby/EmbyBond 播放与六项验收）
 - 正式发布签名（当前为 debug 签名 APK，仅用于实机验证）
 - 可靠码率来源与缓存保护时间计算（当前仍返回 `null`，界面显示“未知（码率未知）”）
 
@@ -198,6 +198,6 @@ Android TV 客户端、gomobile 绑定与完整构建工具链（源码与 APK �
 
 ### 尚未完成
 
-- v0.2.0 Android TV App、前台服务、开机启动、TCL 实机验证（本机缺少 Android SDK/JDK/Gradle/gomobile）
+- v0.2.0 Android TV App、前台服务、开机启动、Android TV 实机验证（本机缺少 Android SDK/JDK/Gradle/gomobile）
 - 可靠码率来源与缓存保护时间计算（当前为 `null`）
 - HLS/DASH 缓存、多设备共享、Docker/NAS/Linux 部署、EmbyBond 遥测协议（v0.3.0 方向）

@@ -159,7 +159,7 @@ func (s *Session) prefetchLoop(ctx context.Context, gen uint64, win *cache.Windo
 		reqCtx, reqCancel := context.WithCancel(ctx)
 		// Do not arm the no-data watchdog until OpenRange returns headers.
 		// Real EmbyBond streams can take several seconds to open a new range
-		// (observed 3-7s on TCL), longer than the default 3s body-stall
+		// (observed 3-7s on Android TV), longer than the default 3s body-stall
 		// watchdog. Waiting for response headers is already bounded by the
 		// transport's ResponseHeaderTimeout; the watchdog targets a connected
 		// 206 body that silently stops delivering media bytes.

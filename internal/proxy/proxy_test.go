@@ -804,7 +804,7 @@ func TestLoopbackGuard(t *testing.T) {
 	if !isLoopbackRemote("127.0.0.1:12345") || !isLoopbackRemote("[::1]:12345") {
 		t.Fatal("loopback addresses rejected")
 	}
-	if isLoopbackRemote("192.168.3.20:5555") || isLoopbackRemote("10.0.0.1:80") {
+	if isLoopbackRemote("192.168.1.20:5555") || isLoopbackRemote("10.0.0.1:80") {
 		t.Fatal("non-loopback address accepted")
 	}
 	if !isPlaybackStoppedPath("/Sessions/Playing/Stopped") {

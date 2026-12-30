@@ -26,14 +26,14 @@ class UiFormatTest {
 
     @Test
     fun validatesUpstreamUrls() {
-        assertNull(UiFormat.validateUpstream("http://192.168.3.1:8096"))
+        assertNull(UiFormat.validateUpstream("http://192.168.1.1:8096"))
         assertNull(UiFormat.validateUpstream("https://emby.example.com/prefix"))
         assertNotNull(UiFormat.validateUpstream(""))
-        assertNotNull(UiFormat.validateUpstream("ftp://192.168.3.1"))
+        assertNotNull(UiFormat.validateUpstream("ftp://192.168.1.1"))
         assertNotNull(UiFormat.validateUpstream("http://"))
-        assertNotNull(UiFormat.validateUpstream("http://user:pass@192.168.3.1:8096"))
-        assertNotNull(UiFormat.validateUpstream("http://192.168.3.1:8096?x=1"))
-        assertNotNull(UiFormat.validateUpstream("http://192.168.3.1 :8096"))
+        assertNotNull(UiFormat.validateUpstream("http://user:pass@192.168.1.1:8096"))
+        assertNotNull(UiFormat.validateUpstream("http://192.168.1.1:8096?x=1"))
+        assertNotNull(UiFormat.validateUpstream("http://192.168.1.1 :8096"))
     }
 
     @Test

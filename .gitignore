@@ -34,5 +34,5 @@ ebcache-*.dat
 .DS_Store
 Thumbs.db
 
-# Local verification artifacts (TCL screenshots/logs; never commit)
+# Local verification artifacts (Android TV screenshots/logs; never commit)
 .verification/

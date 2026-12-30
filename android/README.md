@@ -1,6 +1,6 @@
 # EBCache Android TV 客户端（v0.4.0）
 
-本目录包含 EBCache 的原生 Android TV 应用源码、gomobile 绑定模块和可复现构建脚本。**v0.4.0 代码、工具链和 APK 构建已完成；TCL 电视实机验证尚未执行。**
+本目录包含 EBCache 的原生 Android TV 应用源码、gomobile 绑定模块和可复现构建脚本。**v0.4.0 代码、工具链和 APK 构建已完成；Android TV 设备实机验证尚未执行。**
 
 ## v0.4.0 新增
 
@@ -11,7 +11,7 @@
 - `StatusData.kt` 解析 v0.4 新增状态字段；Go 状态接口返回细分缓存状态（正常预读/缓存充足/等待上游/下游暂停/缓存饥饿/上游重连/播放已结束）
 - Android `versionCode 400 / versionName 0.4.0`；`build.gradle.kts` 构建期从 `.git` 读取短提交号写入 `BuildConfig.GIT_COMMIT`
 - 后台服务/Gomobile 生命周期不变：界面切换不重复创建预读或反馈任务；协同关闭时保持独立直连缓存
-- 2026-12-30 TCL 实机修复：设置页所有输入框（含配对地址、配对码）显式绑定点击监听，按遥控器确认键请求焦点并弹出输入法；修复此前确认键被焦点导航跳到“停止服务”的问题
+- 2026-12-30 Android TV 实机修复：设置页所有输入框（含配对地址、配对码）显式绑定点击监听，按遥控器确认键请求焦点并弹出输入法；修复此前确认键被焦点导航跳到“停止服务”的问题
 
 ## v0.3.0 已具备
 
@@ -106,7 +106,7 @@ powershell -ExecutionPolicy Bypass -File android\scripts\build.ps1
 2. `gradlew.bat testDebugUnitTest assembleDebug --no-daemon`
 3. 复制 APK 到 `dist/EBCache-v0.4.0-debug.apk`
 
-可选参数：`-SkipBind`、`-SkipTests`、`-Variant release`、`-NoCopy`。Release 当前未配置正式签名，输出为 `app-release-unsigned.apk`，不用于直接安装；TCL 实机验证使用 debug 签名 APK（`apksigner verify` 已通过 v2 签名验证）。
+可选参数：`-SkipBind`、`-SkipTests`、`-Variant release`、`-NoCopy`。Release 当前未配置正式签名，输出为 `app-release-unsigned.apk`，不用于直接安装；Android TV 实机验证使用 debug 签名 APK（`apksigner verify` 已通过 v2 签名验证）。
 
 也可以手动执行：
 
@@ -132,9 +132,9 @@ cd ..
 | Go 核心回归 | `gofmt -l` 无输出；`go vet ./...` 通过；`go test -count=1 -timeout=120s ./...` 全量通过（约 79 秒，含 v0.4 有限验证测试） |
 | Lint | v0.4 本轮未重跑 `lintDebug`；构建仅余 2 个弃用告警（旧通知构造与 `onBackPressed`） |
 
-**未验证内容**：真实 Android TV 运行时行为、遥控器焦点实际观感、Go 核心在 ARM 设备上的运行、前台服务在 TCL 系统上的后台保活与开机自启、休眠唤醒后的网络恢复、v0.4 新首页/设置/诊断页与配对流程、真实 Emby/EmbyBond 播放联调。这些必须在 TCL 实机上完成。
+**未验证内容**：真实 Android TV 运行时行为、遥控器焦点实际观感、Go 核心在 ARM 设备上的运行、前台服务在 Android TV 系统上的后台保活与开机自启、休眠唤醒后的网络恢复、v0.4 新首页/设置/诊断页与配对流程、真实 Emby/EmbyBond 播放联调。这些必须在 Android TV 实机上完成。
 
-## 任务书 TCL 实机 8 项验证（待执行）
+## 任务书 Android TV 实机 8 项验证（待执行）
 
 1. 安装并启动 EBCache APK，确认应用正常打开、无崩溃。
 2. 在设置中配置现有 EmbyBond 路由器地址与本地端口，确认服务启动成功。
@@ -147,7 +147,7 @@ cd ..
 
 ### 操作步骤
 
-1. 确认 TCL 电视与电脑同一局域网，开启电视“开发者选项 / USB 调试 / 网络调试（ADB）”（不同 TCL 固件路径可能不同）。
+1. 确认 Android TV 设备与电脑同一局域网，开启电视“开发者选项 / USB 调试 / 网络调试（ADB）”（不同 Android TV 固件路径可能不同）。
 2. 连接并安装：
 
 ```powershell
@@ -159,7 +159,7 @@ adb install -r dist\EBCache-v0.4.0-debug.apk
 3. 在电视桌面找到 **EmbyBond Cache**（或 `adb shell monkey -p com.ebcache.tv 1`）打开应用。
 4. 进入“设置”：填写上游地址（如 `http://<EmbyBond或Emby地址>:8096`）、确认端口 `18096`、缓存容量/方式、按需开启“开机自动启动”，保存并启动服务。
 5. 回到主界面确认：服务状态“运行中”，本地代理地址 `http://127.0.0.1:18096`；上游显示“未连接（等待播放）”属正常。
-6. 在 Emby 播放器（如 TCL 上的 Emby / JellyCine 客户端）中把服务器地址改为 `http://127.0.0.1:18096`，账号密码不变，验证登录、浏览、搜索、播放、字幕、进度同步。
+6. 在 Emby 播放器中把服务器地址改为 `http://127.0.0.1:18096`，账号密码不变，验证登录、浏览、搜索、播放、字幕、进度同步。
 7. 按上方 8 项验收逐项记录结果；状态页的“当前播放是否使用缓存”应与实际播放/缓存行为一致，不能把“能正常播放”误判为缓存生效。
 8. 额外电视端检查：退出界面后服务仍在运行；从最近任务移除应用后服务保持；重启电视验证开机自启动（若被系统限制，打开应用确认是否重试启动）；电视休眠唤醒后再次播放是否恢复；用 `adb logcat -s AndroidRuntime:E` 检查崩溃。
 
@@ -167,7 +167,7 @@ adb install -r dist\EBCache-v0.4.0-debug.apk
 
 ## 已知限制
 
-- 未实机验证前，不声称 APK 已在 TCL 上运行成功。
+- 未实机验证前，不声称 APK 已在 Android TV 上运行成功。
 - 码率/缓存保护时间目前仍为 `null`（界面显示“未知（码率未知）”），未伪造估算。
 - Debug 签名仅用于验证；正式分发前需另建发布签名并妥善保管密钥（密钥不得提交 Git）。
 - 前台服务采用诚实的 `specialUse` 类型；部分厂商 ROM 可能仍限制后台或开机启动，应用只做 `START_STICKY`、开机广播与打开应用后重试，不做绕过系统限制的行为。
